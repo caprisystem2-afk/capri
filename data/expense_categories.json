@@ -1,0 +1,32 @@
+[
+  {
+    "id": "4c582645-cc63-40ea-944d-b7ecb5e323e6",
+    "name": "Rent",
+    "is_active": true,
+    "created_at": "2026-11-26T14:21:29.227Z"
+  },
+  {
+    "id": "4b81e8b9-e307-4c35-b189-c2d9a28788e4",
+    "name": "Electricity",
+    "is_active": true,
+    "created_at": "2026-11-26T14:21:29.227Z"
+  },
+  {
+    "id": "08417ab8-f9c2-4eeb-8b6d-0585293ed6bc",
+    "name": "Salaries",
+    "is_active": true,
+    "created_at": "2026-11-26T14:21:29.227Z"
+  },
+  {
+    "id": "af2fc074-2743-41d2-a324-5a94858116aa",
+    "name": "Transport",
+    "is_active": true,
+    "created_at": "2026-11-26T14:21:29.227Z"
+  },
+  {
+    "id": "b8235801-46a6-48cb-ba78-e5a216c0f921",
+    "name": "Tea / Misc",
+    "is_active": true,
+    "created_at": "2026-11-26T14:21:29.227Z"
+  }
+]
