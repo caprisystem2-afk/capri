@@ -241,7 +241,12 @@ export default async function ExpensesPage({
 
       <Section title="Expense Categories" actions={<AddCategoryModal />}>
         {categories.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">No categories yet.</p>
+          <div className="mt-3">
+            <p className="text-sm text-gray-600">No categories yet.</p>
+            <div className="mt-3">
+              <AddCategoryModal />
+            </div>
+          </div>
         ) : (
           <div className="mt-4 flex flex-col gap-3">
             {categories.map((c) => (

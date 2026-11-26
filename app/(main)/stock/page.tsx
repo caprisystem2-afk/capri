@@ -205,7 +205,12 @@ export default async function StockPage({
 
       <Section title="Products — Edit / Deactivate">
         {products.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">No products yet.</p>
+          <div className="mt-3">
+            <p className="text-sm text-gray-600">No products yet.</p>
+            <div className="mt-3">
+              <AddProductModal />
+            </div>
+          </div>
         ) : (
           <ul className="mt-3 flex flex-col gap-4">
             {products.map((p) => (
