@@ -4,7 +4,7 @@
 // party's remaining balance and appears in the Party Ledger.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getParties } from "@/lib/db";
 import { ReceivePaymentForm } from "../forms";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function NewPaymentPage({
   searchParams: Promise<{ party?: string }>;
 }) {
   const { party: partyId } = await searchParams;
-  const parties = (await readTable("parties")).filter((p) => p.is_active);
+  const parties = (await getParties()).filter((p) => p.is_active);
 
   return (
     <div>

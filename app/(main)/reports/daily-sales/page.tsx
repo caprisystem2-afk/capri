@@ -4,7 +4,7 @@
 // it can be shared or bookmarked.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getInvoices, getParties } from "@/lib/db";
 import { formatRs, todayISO } from "@/lib/money";
 import { orderRange, parseReportDate } from "@/lib/calc";
 import {
@@ -30,8 +30,8 @@ export default async function DailySalesReportPage({
   );
 
   const [invoices, parties] = await Promise.all([
-    readTable("invoices"),
-    readTable("parties"),
+    getInvoices(),
+    getParties(),
   ]);
   const partyName = new Map(parties.map((p) => [p.id, p.name]));
 

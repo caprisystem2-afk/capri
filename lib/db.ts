@@ -31,19 +31,25 @@ async function rows<T>(table: string): Promise<T[]> {
   return (data ?? []) as unknown as T[];
 }
 
-/** The caller's organization id, from their profiles row. */
+/** The caller's organization id, from their profiles row.
+ *  Returns null only when the user genuinely has no profile
+ *  linked (organization not set up yet). A database failure
+ *  throws instead of masquerading as "no organization". */
 export async function getOrganizationId(): Promise<string | null> {
   const supabase = await createClient();
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
+  if (userError) throw new Error(userError.message);
   if (!user) return null;
   const { data, error } = await supabase
     .from("profiles")
     .select("organization_id")
     .eq("id", user.id)
     .single();
-  if (error || !data) return null;
+  if (error) throw new Error(error.message);
+  if (!data) return null;
   return (data as { organization_id: string | null }).organization_id;
 }
 

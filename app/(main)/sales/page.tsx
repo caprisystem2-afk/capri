@@ -2,7 +2,7 @@
 // its amounts. Click a bill to view and print it.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getInvoices, getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export default async function SalesPage({
   searchParams: Promise<{ saved?: string; msg?: string }>;
 }) {
   const { saved, msg } = await searchParams;
-  const [invoices, parties] = await Promise.all([readTable("invoices"), readTable("parties")]);
+  const [invoices, parties] = await Promise.all([getInvoices(), getParties()]);
   const partyName = (id: string) => parties.find((p) => p.id === id)?.name ?? "Unknown party";
 
   const savedInvoice = saved ? invoices.find((i) => i.id === saved) : undefined;

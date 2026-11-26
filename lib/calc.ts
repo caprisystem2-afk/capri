@@ -1,12 +1,20 @@
 // Calculations — Brief section 4 (Calculation Reference).
 // All money in paisa (integer), all quantities in product units.
 
-import { readTable } from "./store";
+import {
+  getExpenses,
+  getInvoiceItems,
+  getInvoices,
+  getParties,
+  getPayments,
+  getProducts,
+  getStockMovements,
+} from "./db";
 import type { Invoice, Product } from "./types";
 
 /** Available stock = opening stock + sum(qty_in) − sum(qty_out). */
 export async function availableStock(productId: string): Promise<number> {
-  const movements = await readTable("stock_movements");
+  const movements = await getStockMovements();
   let qty = 0;
   for (const m of movements) {
     if (m.product_id !== productId) continue;
@@ -17,7 +25,7 @@ export async function availableStock(productId: string): Promise<number> {
 
 /** Available stock for every product, as a map productId -> qty. */
 export async function availableStockMap(): Promise<Map<string, number>> {
-  const movements = await readTable("stock_movements");
+  const movements = await getStockMovements();
   const map = new Map<string, number>();
   for (const m of movements) {
     map.set(m.product_id, (map.get(m.product_id) ?? 0) + m.qty_in - m.qty_out);
@@ -33,9 +41,9 @@ export function stockValue(product: Product, availableQty: number): number {
 /** Party remaining balance = opening balance + total bills − total payments. */
 export async function partyBalance(partyId: string): Promise<number> {
   const [parties, invoices, payments] = await Promise.all([
-    readTable("parties"),
-    readTable("invoices"),
-    readTable("payments"),
+    getParties(),
+    getInvoices(),
+    getPayments(),
   ]);
   const party = parties.find((p) => p.id === partyId);
   if (!party) return 0;
@@ -51,7 +59,7 @@ export async function partyBalance(partyId: string): Promise<number> {
 
 /** Sum of remaining balances of all parties (dashboard "Pending Payments"). */
 export async function totalPendingPayments(): Promise<number> {
-  const parties = await readTable("parties");
+  const parties = await getParties();
   let total = 0;
   for (const p of parties) {
     total += await partyBalance(p.id);
@@ -84,8 +92,8 @@ export async function partyTotals(partyId: string): Promise<{
   paymentsReceived: number;
 }> {
   const [invoices, payments] = await Promise.all([
-    readTable("invoices"),
-    readTable("payments"),
+    getInvoices(),
+    getPayments(),
   ]);
   let totalBills = 0;
   for (const inv of invoices) {
@@ -117,9 +125,9 @@ export interface LedgerRow {
  */
 export async function partyLedger(partyId: string): Promise<LedgerRow[]> {
   const [parties, invoices, payments] = await Promise.all([
-    readTable("parties"),
-    readTable("invoices"),
-    readTable("payments"),
+    getParties(),
+    getInvoices(),
+    getPayments(),
   ]);
   const party = parties.find((p) => p.id === partyId);
   if (!party) return [];
@@ -198,10 +206,10 @@ export async function rangeSummary(
   profit: number;
 }> {
   const [invoices, items, payments, expenses] = await Promise.all([
-    readTable("invoices"),
-    readTable("invoice_items"),
-    readTable("payments"),
-    readTable("expenses"),
+    getInvoices(),
+    getInvoiceItems(),
+    getPayments(),
+    getExpenses(),
   ]);
   const rangeInvoices = invoices.filter((i) => i.date >= from && i.date <= to);
   const rangeIds = new Set(rangeInvoices.map((i) => i.id));
@@ -294,7 +302,7 @@ export interface StockReportRow {
 /** One row per product (all products, as on /stock), with stock value. */
 export async function stockReportRows(): Promise<StockReportRow[]> {
   const [products, stockMap] = await Promise.all([
-    readTable("products"),
+    getProducts(),
     availableStockMap(),
   ]);
   return products.map((p) => {
@@ -320,7 +328,7 @@ export interface OutstandingRow {
 
 /** Outstanding balance for every party, one row each. */
 export async function partyOutstandingRows(): Promise<OutstandingRow[]> {
-  const parties = await readTable("parties");
+  const parties = await getParties();
   const rows: OutstandingRow[] = [];
   for (const p of parties) {
     const { totalBills, paymentsReceived } = await partyTotals(p.id);

@@ -4,7 +4,7 @@
 // appear here, each once. Default range is this month so far.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getInvoices, getParties, getPayments } from "@/lib/db";
 import { formatRs, todayISO } from "@/lib/money";
 import { monthStartISO, orderRange, parseReportDate } from "@/lib/calc";
 import {
@@ -31,9 +31,9 @@ export default async function PaymentsReportPage({
   const partyFilter = params.party ?? "";
 
   const [payments, parties, invoices] = await Promise.all([
-    readTable("payments"),
-    readTable("parties"),
-    readTable("invoices"),
+    getPayments(),
+    getParties(),
+    getInvoices(),
   ]);
   const partyName = new Map(parties.map((p) => [p.id, p.name]));
   const invoiceNo = new Map(invoices.map((i) => [i.id, i.invoice_no]));

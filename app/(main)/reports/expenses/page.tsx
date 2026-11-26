@@ -3,7 +3,7 @@
 // logic as the Expenses page history — this page is read-only and
 // does not duplicate the expense entry UI.
 
-import { readTable } from "@/lib/store";
+import { getExpenseCategories, getExpenses } from "@/lib/db";
 import { formatRs, todayISO } from "@/lib/money";
 import { monthStartISO, orderRange, parseReportDate } from "@/lib/calc";
 import {
@@ -30,8 +30,8 @@ export default async function ExpensesReportPage({
   const categoryFilter = params.category ?? "";
 
   const [categories, expenses] = await Promise.all([
-    readTable("expense_categories"),
-    readTable("expenses"),
+    getExpenseCategories(),
+    getExpenses(),
   ]);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
 

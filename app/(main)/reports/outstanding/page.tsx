@@ -4,7 +4,7 @@
 // "Only parties with balance > 0" is on by default.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyOutstandingRows } from "@/lib/calc";
 import {
@@ -23,7 +23,7 @@ export default async function OutstandingReportPage({
   searchParams: Promise<{ party?: string; only?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const parties = await readTable("parties");
+  const parties = await getParties();
   const partyFilter = params.party ?? "";
 
   // Default ON: no param on first visit means "only with balance".

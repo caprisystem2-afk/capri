@@ -2,9 +2,9 @@
 // on printed bills, and the invoice prefix used in new bill numbers.
 // Backup & restore (Brief section 7.2) lives here too: manual download
 // of one JSON backup file, and restore from a previously downloaded
-// backup. There is no automatic daily backup in this local-first build.
+// backup. There is no automatic daily backup in this build.
 
-import { readSettings } from "@/lib/store";
+import { getSettings } from "@/lib/db";
 import { RestoreBackupForm, SettingsForm } from "./forms";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default async function SettingsPage() {
-  const settings = await readSettings();
+  const settings = await getSettings();
 
   return (
     <div>

@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { readTable } from "@/lib/store";
+import { getInvoices, getParties, getPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyBalance, partyLedger, partyTotals } from "@/lib/calc";
 import { EditPartyForm } from "../forms";
@@ -40,7 +40,7 @@ export default async function PartyDetailPage({
 }) {
   const { id } = await params;
   const { msg } = await searchParams;
-  const parties = await readTable("parties");
+  const parties = await getParties();
   const party = parties.find((p) => p.id === id);
   if (!party) notFound();
 
@@ -48,8 +48,8 @@ export default async function PartyDetailPage({
     partyTotals(id),
     partyBalance(id),
     partyLedger(id),
-    readTable("payments"),
-    readTable("invoices"),
+    getPayments(),
+    getInvoices(),
   ]);
   const partyPayments = payments
     .filter((p) => p.party_id === id)

@@ -3,7 +3,7 @@
 // with available stock, and the next invoice number.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
 import { availableStockMap, nextInvoiceNo, partyBalance } from "@/lib/calc";
 import { NewBillForm, type BillFormData } from "./form";
 
@@ -11,10 +11,10 @@ export const dynamic = "force-dynamic";
 
 export default async function NewBillPage() {
   const [parties, products, invoices, settings, stockMap] = await Promise.all([
-    readTable("parties"),
-    readTable("products"),
-    readTable("invoices"),
-    readTable("settings"),
+    getParties(),
+    getProducts(),
+    getInvoices(),
+    getSettings(),
     availableStockMap(),
   ]);
 

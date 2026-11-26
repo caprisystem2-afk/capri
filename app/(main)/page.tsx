@@ -1,7 +1,7 @@
 // Dashboard — read-only cards with large numbers, all calculated live
 // from the data (Brief section 3, module 01).
 
-import { readTable } from "@/lib/store";
+import { getProducts } from "@/lib/db";
 import { formatRs, todayISO } from "@/lib/money";
 import {
   availableStockMap,
@@ -36,7 +36,7 @@ export default async function DashboardPage() {
   const today = todayISO();
   const monthStart = monthStartISO(today);
   const [products, summary, month, pending] = await Promise.all([
-    readTable("products"),
+    getProducts(),
     todaySummary(today),
     rangeSummary(monthStart, today),
     totalPendingPayments(),

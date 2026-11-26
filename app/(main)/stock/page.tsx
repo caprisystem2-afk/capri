@@ -2,7 +2,7 @@
 // Stock Adjustment, Available Stock, Stock History, product edit /
 // deactivate. All figures are derived live from stock_movements.
 
-import { readTable } from "@/lib/store";
+import { getProducts, getStockMovements } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { availableStockMap, stockValue } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
@@ -36,8 +36,8 @@ export default async function StockPage({
   const query = (q ?? "").trim().toLowerCase();
 
   const [products, movements] = await Promise.all([
-    readTable("products"),
-    readTable("stock_movements"),
+    getProducts(),
+    getStockMovements(),
   ]);
   const stockMap = await availableStockMap();
   const activeProducts = products.filter((p) => p.is_active);

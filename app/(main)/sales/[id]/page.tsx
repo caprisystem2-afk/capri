@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { readTable } from "@/lib/store";
+import { getInvoiceItems, getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { deleteInvoiceAction } from "@/app/actions/invoices";
 import { PrintButton, DeleteBillButton } from "./buttons";
@@ -21,11 +21,11 @@ export default async function InvoicePage({
 }) {
   const { id } = await params;
   const [invoices, items, products, parties, settings] = await Promise.all([
-    readTable("invoices"),
-    readTable("invoice_items"),
-    readTable("products"),
-    readTable("parties"),
-    readTable("settings"),
+    getInvoices(),
+    getInvoiceItems(),
+    getProducts(),
+    getParties(),
+    getSettings(),
   ]);
   const invoice = invoices.find((i) => i.id === id);
   if (!invoice) notFound();

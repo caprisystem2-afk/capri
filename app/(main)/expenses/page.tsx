@@ -3,10 +3,10 @@
 // summary grouped by category, and category management (add / rename /
 // deactivate / reactivate — never delete, so old expenses keep their
 // category). Expenses feed the Dashboard and the Profit & Loss report
-// (Phase 4) through expenses.json.
+// (Phase 4) through the expenses table.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getExpenseCategories, getExpenses } from "@/lib/db";
 import { formatRs, todayISO } from "@/lib/money";
 import {
   deactivateCategoryAction,
@@ -52,8 +52,8 @@ export default async function ExpensesPage({
   const monthStart = `${today.slice(0, 7)}-01`;
 
   const [categories, expenses] = await Promise.all([
-    readTable("expense_categories"),
-    readTable("expenses"),
+    getExpenseCategories(),
+    getExpenses(),
   ]);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
   const activeCategories = categories.filter((c) => c.is_active);

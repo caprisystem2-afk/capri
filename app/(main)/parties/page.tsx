@@ -3,7 +3,7 @@
 // (opening + bills − payments) via lib/calc.ts.
 
 import Link from "next/link";
-import { readTable } from "@/lib/store";
+import { getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyBalance, partyTotals } from "@/lib/calc";
 import { deletePartyAction, reactivatePartyAction } from "@/app/actions/parties";
@@ -28,7 +28,7 @@ export default async function PartiesPage({
   const { q, msg } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
 
-  const parties = await readTable("parties");
+  const parties = await getParties();
   const shown = parties.filter(
     (p) =>
       query === "" ||
