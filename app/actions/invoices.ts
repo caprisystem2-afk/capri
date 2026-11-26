@@ -1,10 +1,10 @@
 // Invoice server actions (Brief section 3, module 03; rules in section 6).
 // Saving a bill is ALL-OR-NOTHING: everything is validated first, and
-// only then are the invoice, its items, the stock "sale" movements and
-// the payment (when paid > 0) written. If validation fails, nothing is
-// written at all. Each table write is atomic (temp file + rename, see
-// lib/store.ts); a crash between table writes can leave at most a
-// complete invoice without its later rows, never a half-written table.
+// only then is the atomic process_bill RPC called. The RPC re-validates
+// inside ONE Postgres transaction and writes the invoice, its items,
+// the stock "sale" movements and the payment (when paid > 0). If
+// validation fails, nothing is written at all; if the RPC fails, the
+// transaction rolls everything back — a bill is never half-saved.
 // Rates are snapshotted on invoice_items, so later rate changes never
 // change old invoices.
 
@@ -12,12 +12,12 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { newId, readTable, writeSettings, writeTable } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
 import { formatRs, parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
-import { availableStockMap, nextInvoiceNo, partyBalance } from "@/lib/calc";
+import { availableStockMap } from "@/lib/calc";
+import { getParties, getProducts } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import type { ActionState } from "./products";
-import type { Invoice, InvoiceItem, Payment, StockMovement } from "@/lib/types";
 
 export type CreateInvoiceState = ActionState & {
   /** Set on success so the form can go to the saved bill / print view. */
@@ -65,10 +65,9 @@ export async function createInvoiceAction(
   // ---- Validation, in order. Nothing is written until all of it passes. ----
   // 1. Party must be selected and must exist (active parties only for new bills).
   if (!partyId) return fail("Select a party before saving the bill.");
-  const [parties, products, invoices, stockMap] = await Promise.all([
-    readTable("parties"),
-    readTable("products"),
-    readTable("invoices"),
+  const [parties, products, stockMap] = await Promise.all([
+    getParties(),
+    getProducts(),
     availableStockMap(),
   ]);
   const party = parties.find((p) => p.id === partyId && p.is_active);
@@ -111,83 +110,28 @@ export async function createInvoiceAction(
   //    is allowed as an advance: the balance goes negative (credit).
   if (paid === null) return fail("Paid amount must be a valid amount (0 or more).");
 
-  // ---- All validation passed. Compute totals and write, in one step. ----
-  const billTotal = items.reduce((sum, it) => sum + Math.round(it.qty * it.rate), 0);
-  const previousBalance = await partyBalance(partyId);
-  const totalBalance = previousBalance + billTotal;
-  const remainingBalance = totalBalance - paid;
-  const settings = await readTable("settings");
-  const invoiceNo = nextInvoiceNo(settings.invoice_prefix, invoices, settings.last_invoice_no ?? 0);
-  const issuedNo = parseInt(invoiceNo.match(/(\d+)\s*$/)?.[1] ?? "0", 10);
-  const invoiceId = newId();
-  const now = new Date().toISOString();
-
-  const invoice: Invoice = {
-    id: invoiceId,
-    invoice_no: invoiceNo,
-    date,
-    party_id: partyId,
-    bill_total: billTotal,
-    previous_balance: previousBalance,
-    paid_amount: paid,
-    remaining_balance: remainingBalance,
-    created_at: now,
-  };
-  const invoiceItems: InvoiceItem[] = items.map((it) => {
-    const product = products.find((p) => p.id === it.productId)!;
-    return {
-      id: newId(),
-      invoice_id: invoiceId,
-      product_id: it.productId,
-      qty: it.qty,
-      rate: it.rate,
-      line_total: Math.round(it.qty * it.rate),
-      purchase_rate_at_sale: product.purchase_rate,
-      created_at: now,
-    };
+  // ---- All validation passed. Save atomically via the RPC. ----
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("process_bill", {
+    p_party_id: partyId,
+    p_date: date,
+    p_items: items.map((it) => ({ product_id: it.productId, qty: it.qty, rate: it.rate })),
+    p_paid: paid,
   });
-  const saleMovements: StockMovement[] = items.map((it) => ({
-    id: newId(),
-    date,
-    product_id: it.productId,
-    type: "sale",
-    qty_in: 0,
-    qty_out: it.qty,
-    rate: it.rate,
-    ref_type: "invoice",
-    ref_id: invoiceId,
-    remarks: `Sale — Bill ${invoiceNo}`,
-    created_at: now,
-  }));
-  const paymentRows: Payment[] =
-    paid > 0
-      ? [
-          {
-            id: newId(),
-            date,
-            party_id: partyId,
-            invoice_id: invoiceId,
-            amount: paid,
-            remarks: `Payment on Bill ${invoiceNo}`,
-            created_at: now,
-          },
-        ]
-      : [];
-
-  const [allItems, allMovements, allPayments] = await Promise.all([
-    readTable("invoice_items"),
-    readTable("stock_movements"),
-    readTable("payments"),
-  ]);
-  await writeTable("invoices", [...invoices, invoice]);
-  await writeTable("invoice_items", [...allItems, ...invoiceItems]);
-  await writeTable("stock_movements", [...allMovements, ...saleMovements]);
-  if (paymentRows.length > 0) {
-    await writeTable("payments", [...allPayments, ...paymentRows]);
+  if (error || !data) {
+    return fail(error?.message ?? "Bill could not be saved. Please try again.");
   }
-  // Remember the highest number ever issued, so this number is never
-  // handed out again even if this bill is later deleted.
-  await writeSettings({ ...settings, last_invoice_no: issuedNo });
+  const result = data as {
+    invoice_id: string;
+    invoice_no: string;
+    bill_total: number;
+    previous_balance: number;
+    remaining_balance: number;
+  };
+  const invoiceId = result.invoice_id;
+  const invoiceNo = result.invoice_no;
+  const billTotal = result.bill_total;
+  const remainingBalance = result.remaining_balance;
 
   revalidatePath("/sales");
   revalidatePath(`/sales/${invoiceId}`);
@@ -207,7 +151,8 @@ export async function createInvoiceAction(
 
 /**
  * Admin-only bill delete (the single admin is the only user, so this is
- * allowed). It REVERSES the bill instead of leaving traces:
+ * allowed). It REVERSES the bill instead of leaving traces, via the
+ * atomic reverse_bill RPC:
  * - the "sale" stock movements for this invoice are deleted, so the sold
  *   quantity comes back into available stock;
  * - the payment row linked to this invoice is deleted, so the party
@@ -222,35 +167,14 @@ export async function deleteInvoiceAction(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   if (!id) redirect("/sales");
 
-  const [invoices, items, movements, payments] = await Promise.all([
-    readTable("invoices"),
-    readTable("invoice_items"),
-    readTable("stock_movements"),
-    readTable("payments"),
-  ]);
-  const invoice = invoices.find((i) => i.id === id);
-  if (!invoice) redirect("/sales");
-
-  await writeTable(
-    "stock_movements",
-    movements.filter((m) => !(m.type === "sale" && m.ref_type === "invoice" && m.ref_id === id)),
-  );
-  await writeTable(
-    "payments",
-    payments.filter((p) => p.invoice_id !== id),
-  );
-  await writeTable(
-    "invoice_items",
-    items.filter((it) => it.invoice_id !== id),
-  );
-  await writeTable(
-    "invoices",
-    invoices.filter((i) => i.id !== id),
-  );
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reverse_bill", { p_invoice_id: id });
+  if (error || !data) redirect("/sales");
+  const invoiceNo = data as string;
 
   redirect(
     `/sales?msg=${encodeURIComponent(
-      `Bill ${invoice.invoice_no} deleted. Stock was returned and the linked payment was removed.`,
+      `Bill ${invoiceNo} deleted. Stock was returned and the linked payment was removed.`,
     )}`,
   );
 }
