@@ -12,6 +12,7 @@ import {
   filterInputClass,
   filterLabelClass,
 } from "../report-ui";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -63,22 +64,22 @@ export default async function StockReportPage({
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
-          <table className="w-full border-collapse text-sm">
+          <table className={tableCls}>
             <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Product</th>
-                <th className="py-2 pr-3">Unit</th>
-                <th className="py-2 pr-3">Available Qty</th>
-                <th className="py-2 pr-3">Purchase Rate</th>
-                <th className="py-2 pr-3">Sale Rate</th>
-                <th className="py-2 pr-3">Stock Value</th>
+              <tr className={headRowCls}>
+                <th className={thCls}>Product</th>
+                <th className={thCls}>Unit</th>
+                <th className={thNumCls}>Available Qty</th>
+                <th className={thNumCls}>Purchase Rate</th>
+                <th className={thNumCls}>Sale Rate</th>
+                <th className={thNumCls}>Stock Value</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
                 <tr
                   key={r.product.id}
-                  className={`border-b border-gray-200 ${r.low ? "bg-red-50" : ""} ${!r.product.is_active ? "opacity-60" : ""}`}
+                  className={`${rowCls} ${r.low ? "bg-red-50 hover:bg-red-50" : ""} ${!r.product.is_active ? "opacity-60" : ""}`}
                 >
                   <td className="py-2 pr-3">
                     {r.product.name}
@@ -89,12 +90,12 @@ export default async function StockReportPage({
                     )}
                   </td>
                   <td className="py-2 pr-3">{r.product.unit}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">
+                  <td className={`${tdNumCls} font-semibold text-black`}>
                     {r.qty.toLocaleString("en-US")}
                   </td>
-                  <td className="py-2 pr-3">{formatRs(r.product.purchase_rate)}</td>
-                  <td className="py-2 pr-3">{formatRs(r.product.sale_rate)}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">{formatRs(r.value)}</td>
+                  <td className={tdNumCls}>{formatRs(r.product.purchase_rate)}</td>
+                  <td className={tdNumCls}>{formatRs(r.product.sale_rate)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(r.value)}</td>
                 </tr>
               ))}
             </tbody>
@@ -103,7 +104,7 @@ export default async function StockReportPage({
                 <td colSpan={5} className="py-2 pr-3">
                   Total Stock Value
                 </td>
-                <td className="py-2 pr-3">{formatRs(totalValue)}</td>
+                <td className={tdNumCls}>{formatRs(totalValue)}</td>
               </tr>
             </tfoot>
           </table>

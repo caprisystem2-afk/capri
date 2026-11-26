@@ -14,6 +14,7 @@ import {
   filterInputClass,
   filterLabelClass,
 } from "../report-ui";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -90,22 +91,22 @@ export default async function PaymentsReportPage({
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
-          <table className="w-full border-collapse text-sm">
+          <table className={tableCls}>
             <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Date</th>
-                <th className="py-2 pr-3">Party</th>
-                <th className="py-2 pr-3">Amount</th>
-                <th className="py-2 pr-3">Linked Invoice</th>
-                <th className="py-2 pr-3">Remarks</th>
+              <tr className={headRowCls}>
+                <th className={thCls}>Date</th>
+                <th className={thCls}>Party</th>
+                <th className={thNumCls}>Amount</th>
+                <th className={thCls}>Linked Invoice</th>
+                <th className={thCls}>Remarks</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((p) => (
-                <tr key={p.id} className="border-b border-gray-200">
+                <tr key={p.id} className={rowCls}>
                   <td className="py-2 pr-3">{p.date}</td>
                   <td className="py-2 pr-3">{partyName.get(p.party_id) ?? "—"}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">{formatRs(p.amount)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(p.amount)}</td>
                   <td className="py-2 pr-3">
                     {p.invoice_id && invoiceNo.get(p.invoice_id) ? (
                       <Link
@@ -127,7 +128,7 @@ export default async function PaymentsReportPage({
                 <td colSpan={2} className="py-2 pr-3">
                   Total
                 </td>
-                <td className="py-2 pr-3">{formatRs(total)}</td>
+                <td className={tdNumCls}>{formatRs(total)}</td>
                 <td colSpan={2} />
               </tr>
             </tfoot>

@@ -14,6 +14,7 @@ import {
   filterInputClass,
   filterLabelClass,
 } from "../report-ui";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -72,20 +73,20 @@ export default async function DailySalesReportPage({
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
-          <table className="w-full border-collapse text-sm">
+          <table className={tableCls}>
             <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Invoice No.</th>
-                <th className="py-2 pr-3">Date</th>
-                <th className="py-2 pr-3">Party</th>
-                <th className="py-2 pr-3">Bill Amount</th>
-                <th className="py-2 pr-3">Paid</th>
-                <th className="py-2 pr-3">Remaining</th>
+              <tr className={headRowCls}>
+                <th className={thCls}>Invoice No.</th>
+                <th className={thCls}>Date</th>
+                <th className={thCls}>Party</th>
+                <th className={thNumCls}>Bill Amount</th>
+                <th className={thNumCls}>Paid</th>
+                <th className={thNumCls}>Remaining</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((i) => (
-                <tr key={i.id} className="border-b border-gray-200">
+                <tr key={i.id} className={rowCls}>
                   <td className="py-2 pr-3">
                     <Link href={`/sales/${i.id}`} className="text-[#166534] underline">
                       {i.invoice_no}
@@ -93,9 +94,9 @@ export default async function DailySalesReportPage({
                   </td>
                   <td className="py-2 pr-3">{i.date}</td>
                   <td className="py-2 pr-3">{partyName.get(i.party_id) ?? "—"}</td>
-                  <td className="py-2 pr-3">{formatRs(i.bill_total)}</td>
-                  <td className="py-2 pr-3">{formatRs(i.paid_amount)}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">
+                  <td className={tdNumCls}>{formatRs(i.bill_total)}</td>
+                  <td className={tdNumCls}>{formatRs(i.paid_amount)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>
                     {formatRs(i.remaining_balance)}
                   </td>
                 </tr>
@@ -106,9 +107,9 @@ export default async function DailySalesReportPage({
                 <td colSpan={3} className="py-2 pr-3">
                   Total
                 </td>
-                <td className="py-2 pr-3">{formatRs(totalBill)}</td>
-                <td className="py-2 pr-3">{formatRs(totalPaid)}</td>
-                <td className="py-2 pr-3">{formatRs(totalRemaining)}</td>
+                <td className={tdNumCls}>{formatRs(totalBill)}</td>
+                <td className={tdNumCls}>{formatRs(totalPaid)}</td>
+                <td className={tdNumCls}>{formatRs(totalRemaining)}</td>
               </tr>
             </tfoot>
           </table>

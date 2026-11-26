@@ -11,6 +11,7 @@ import { getInvoiceItems, getInvoices, getParties, getProducts, getSettings } fr
 import { formatRs } from "@/lib/money";
 import { deleteInvoiceAction } from "@/app/actions/invoices";
 import { PrintButton, DeleteBillButton } from "./buttons";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -84,33 +85,35 @@ export default async function InvoicePage({
         </div>
 
         {/* Items */}
-        <table className="mt-5 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-gray-300 text-left">
-              <th className="py-2 pr-3">#</th>
-              <th className="py-2 pr-3">Product</th>
-              <th className="py-2 pr-3">Qty</th>
-              <th className="py-2 pr-3">Rate</th>
-              <th className="py-2 pr-3 text-right">Line Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line, i) => (
-              <tr key={line.id} className="border-b border-gray-200">
-                <td className="py-2 pr-3">{i + 1}</td>
-                <td className="py-2 pr-3">
-                  {productName(line.product_id)}
-                  {productUnit(line.product_id) ? ` (${productUnit(line.product_id)})` : ""}
-                </td>
-                <td className="py-2 pr-3">{line.qty.toLocaleString("en-US")}</td>
-                <td className="py-2 pr-3">{formatRs(line.rate)}</td>
-                <td className="py-2 pr-3 text-right font-semibold text-black">
-                  {formatRs(line.line_total)}
-                </td>
+        <div className="mt-5 overflow-x-auto">
+          <table className={tableCls}>
+            <thead>
+              <tr className={headRowCls}>
+                <th className={thCls}>#</th>
+                <th className={thCls}>Product</th>
+                <th className={thNumCls}>Qty</th>
+                <th className={thNumCls}>Rate</th>
+                <th className={thNumCls}>Line Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {lines.map((line, i) => (
+                <tr key={line.id} className={rowCls}>
+                  <td className="py-2 pr-3">{i + 1}</td>
+                  <td className="py-2 pr-3">
+                    {productName(line.product_id)}
+                    {productUnit(line.product_id) ? ` (${productUnit(line.product_id)})` : ""}
+                  </td>
+                  <td className={tdNumCls}>{line.qty.toLocaleString("en-US")}</td>
+                  <td className={tdNumCls}>{formatRs(line.rate)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>
+                    {formatRs(line.line_total)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {/* Balance block */}
         <div className="ml-auto mt-5 w-full max-w-xs text-sm">

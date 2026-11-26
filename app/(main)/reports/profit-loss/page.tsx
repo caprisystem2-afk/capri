@@ -16,6 +16,7 @@ import {
   filterInputClass,
   filterLabelClass,
 } from "../report-ui";
+import { rowCls, tableCls, tdNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -64,13 +65,13 @@ export default async function ProfitLossReportPage({
         </button>
       </form>
 
-      <div className="mt-4 max-w-2xl rounded border border-gray-300 bg-white p-5">
-        <table className="w-full border-collapse text-sm">
+      <div className="mt-4 max-w-2xl overflow-x-auto rounded border border-gray-300 bg-white p-5">
+        <table className={tableCls}>
           <tbody>
             {rows.map((r) => (
               <tr
                 key={r.label}
-                className={`border-b border-gray-200 ${r.bold ? "font-bold text-black" : ""}`}
+                className={`${rowCls} ${r.bold ? "font-bold text-black" : ""}`}
               >
                 <td className="py-2 pr-3">
                   {r.label}
@@ -78,7 +79,7 @@ export default async function ProfitLossReportPage({
                     <span className="block text-xs font-normal text-gray-500">{r.note}</span>
                   )}
                 </td>
-                <td className="py-2 text-right">
+                <td className={tdNumCls}>
                   {r.amount < 0 ? `(${formatRs(-r.amount)})` : formatRs(r.amount)}
                 </td>
               </tr>

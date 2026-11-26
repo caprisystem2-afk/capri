@@ -14,6 +14,7 @@ import {
   filterInputClass,
   filterLabelClass,
 } from "../report-ui";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -84,26 +85,26 @@ export default async function OutstandingReportPage({
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
-          <table className="w-full border-collapse text-sm">
+          <table className={tableCls}>
             <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Party</th>
-                <th className="py-2 pr-3">Total Bills</th>
-                <th className="py-2 pr-3">Payments Received</th>
-                <th className="py-2 pr-3">Remaining Balance</th>
+              <tr className={headRowCls}>
+                <th className={thCls}>Party</th>
+                <th className={thNumCls}>Total Bills</th>
+                <th className={thNumCls}>Payments Received</th>
+                <th className={thNumCls}>Remaining Balance</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => (
-                <tr key={r.party.id} className="border-b border-gray-200">
+                <tr key={r.party.id} className={rowCls}>
                   <td className="py-2 pr-3">
                     <Link href={`/parties/${r.party.id}`} className="text-[#166534] underline">
                       {r.party.name}
                     </Link>
                   </td>
-                  <td className="py-2 pr-3">{formatRs(r.totalBills)}</td>
-                  <td className="py-2 pr-3">{formatRs(r.paymentsReceived)}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">
+                  <td className={tdNumCls}>{formatRs(r.totalBills)}</td>
+                  <td className={tdNumCls}>{formatRs(r.paymentsReceived)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>
                     {r.balance < 0 ? `Credit ${formatRs(-r.balance)}` : formatRs(r.balance)}
                   </td>
                 </tr>
@@ -112,9 +113,9 @@ export default async function OutstandingReportPage({
             <tfoot>
               <tr className="font-bold text-black">
                 <td className="py-2 pr-3">Total</td>
-                <td className="py-2 pr-3">{formatRs(totalBills)}</td>
-                <td className="py-2 pr-3">{formatRs(totalPayments)}</td>
-                <td className="py-2 pr-3">{formatRs(totalBalance)}</td>
+                <td className={tdNumCls}>{formatRs(totalBills)}</td>
+                <td className={tdNumCls}>{formatRs(totalPayments)}</td>
+                <td className={tdNumCls}>{formatRs(totalBalance)}</td>
               </tr>
             </tfoot>
           </table>

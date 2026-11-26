@@ -13,6 +13,7 @@ import {
   filterInputClass,
   filterLabelClass,
 } from "../report-ui";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -87,22 +88,22 @@ export default async function ExpensesReportPage({
         </p>
       ) : (
         <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
-          <table className="w-full border-collapse text-sm">
+          <table className={tableCls}>
             <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Date</th>
-                <th className="py-2 pr-3">Category</th>
-                <th className="py-2 pr-3">Description</th>
-                <th className="py-2 pr-3">Amount</th>
+              <tr className={headRowCls}>
+                <th className={thCls}>Date</th>
+                <th className={thCls}>Category</th>
+                <th className={thCls}>Description</th>
+                <th className={thNumCls}>Amount</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((e) => (
-                <tr key={e.id} className="border-b border-gray-200">
+                <tr key={e.id} className={rowCls}>
                   <td className="py-2 pr-3">{e.date}</td>
                   <td className="py-2 pr-3">{categoryName.get(e.category_id) ?? "—"}</td>
                   <td className="py-2 pr-3">{e.description || "—"}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">{formatRs(e.amount)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(e.amount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -111,7 +112,7 @@ export default async function ExpensesReportPage({
                 <td colSpan={3} className="py-2 pr-3">
                   Total
                 </td>
-                <td className="py-2 pr-3">{formatRs(total)}</td>
+                <td className={tdNumCls}>{formatRs(total)}</td>
               </tr>
             </tfoot>
           </table>
