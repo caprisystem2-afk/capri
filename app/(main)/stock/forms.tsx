@@ -1,21 +1,19 @@
 // Stock forms (client components). Each form posts to a server action
 // and shows the confirmation message the action returns.
 // Money fields are typed in rupees by the user; actions convert to paisa.
+// Shown inside a Modal — see the *Modal launchers at the bottom.
 
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { addProductAction, updateProductAction, type ActionState } from "@/app/actions/products";
 import { adjustStockAction, stockInAction } from "@/app/actions/stock";
 import { todayISO } from "@/lib/money";
 import type { Product } from "@/lib/types";
+import { Modal } from "@/components/modal";
+import { btnPrimary, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
-
-const inputCls = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
-const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
-const btnCls =
-  "rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60";
 
 function Message({ state }: { state: ActionState }) {
   if (!state.message) return null;
@@ -32,10 +30,13 @@ function Message({ state }: { state: ActionState }) {
   );
 }
 
-export function AddProductForm() {
+export function AddProductForm({ onSuccess }: { onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(addProductAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Product Name *
         <input name="name" required className={inputCls} placeholder="e.g. Item A" />
@@ -70,21 +71,24 @@ export function AddProductForm() {
         <input name="low_stock_level" type="number" min="0" step="any" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={pending} className={btnCls}>
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Product"}
         </button>
       </div>
-      <div className="sm:col-span-2 lg:col-span-3">
+      <div className="sm:col-span-2">
         <Message state={state} />
       </div>
     </form>
   );
 }
 
-export function StockInForm({ products }: { products: Product[] }) {
+export function StockInForm({ products, onSuccess }: { products: Product[]; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(stockInAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
@@ -122,21 +126,24 @@ export function StockInForm({ products }: { products: Product[] }) {
         <input name="remarks" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={pending} className={btnCls}>
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Stock"}
         </button>
       </div>
-      <div className="sm:col-span-2 lg:col-span-4">
+      <div className="sm:col-span-2">
         <Message state={state} />
       </div>
     </form>
   );
 }
 
-export function AdjustStockForm({ products }: { products: Product[] }) {
+export function AdjustStockForm({ products, onSuccess }: { products: Product[]; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(adjustStockAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
@@ -170,37 +177,40 @@ export function AdjustStockForm({ products }: { products: Product[] }) {
         <input name="reason" required className={inputCls} placeholder="e.g. Damaged goods" />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={pending} className={btnCls}>
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Adjust Stock"}
         </button>
       </div>
-      <div className="sm:col-span-2 lg:col-span-4">
+      <div className="sm:col-span-2">
         <Message state={state} />
       </div>
     </form>
   );
 }
 
-export function EditProductForm({ product }: { product: Product }) {
+export function EditProductForm({ product, onSuccess }: { product: Product; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(updateProductAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="flex flex-wrap items-end gap-2">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={product.id} />
-      <label className="flex flex-col gap-1 text-xs font-semibold text-black">
-        Name
-        <input name="name" required defaultValue={product.name} className={`${inputCls} w-40`} />
+      <label className={labelCls}>
+        Name *
+        <input name="name" required defaultValue={product.name} className={inputCls} />
       </label>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-black">
-        Unit
-        <select name="unit" required defaultValue={product.unit} className={`${inputCls} w-24`}>
+      <label className={labelCls}>
+        Unit *
+        <select name="unit" required defaultValue={product.unit} className={inputCls}>
           <option value="pcs">pcs</option>
           <option value="kg">kg</option>
           <option value="bag">bag</option>
           <option value="carton">carton</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-black">
-        Purchase Rate (Rs.)
+      <label className={labelCls}>
+        Purchase Rate (Rs.) *
         <input
           name="purchase_rate"
           type="number"
@@ -208,11 +218,11 @@ export function EditProductForm({ product }: { product: Product }) {
           step="0.01"
           required
           defaultValue={product.purchase_rate / 100}
-          className={`${inputCls} w-28`}
+          className={inputCls}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-black">
-        Sale Rate (Rs.)
+      <label className={labelCls}>
+        Sale Rate (Rs.) *
         <input
           name="sale_rate"
           type="number"
@@ -220,10 +230,10 @@ export function EditProductForm({ product }: { product: Product }) {
           step="0.01"
           required
           defaultValue={product.sale_rate / 100}
-          className={`${inputCls} w-28`}
+          className={inputCls}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-black">
+      <label className={labelCls}>
         Low-Stock Level
         <input
           name="low_stock_level"
@@ -231,19 +241,81 @@ export function EditProductForm({ product }: { product: Product }) {
           min="0"
           step="any"
           defaultValue={product.low_stock_level ?? ""}
-          className={`${inputCls} w-24`}
+          className={inputCls}
         />
       </label>
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded bg-[#166534] px-3 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60"
-      >
-        Save
-      </button>
-      {state.message && (
-        <span className={`text-xs ${state.ok ? "text-green-800" : "text-red-700"}`}>{state.message}</span>
-      )}
+      <div className="flex items-end">
+        <button type="submit" disabled={pending} className={btnPrimary}>
+          {pending ? "Saving…" : "Save Changes"}
+        </button>
+      </div>
+      <div className="sm:col-span-2">
+        <Message state={state} />
+      </div>
     </form>
+  );
+}
+
+export function AddProductModal() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        + Add Product
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Add Product">
+        <AddProductForm onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+export function StockInModal({ products }: { products: Product[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        Stock In
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Stock In">
+        <StockInForm products={products} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+export function AdjustStockModal({ products }: { products: Product[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        Adjust Stock
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Stock Adjustment">
+        <p className="mb-3 text-sm text-gray-600">
+          Use only for corrections (damage, counting difference). Every adjustment needs a reason
+          and is written to Stock History.
+        </p>
+        <AdjustStockForm products={products} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+export function EditProductModal({ product }: { product: Product }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+      >
+        Edit
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Edit Product — ${product.name}`}>
+        <EditProductForm product={product} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
   );
 }

@@ -6,7 +6,9 @@ import { getProducts, getStockMovements } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { availableStockMap, stockValue } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
-import { AddProductForm, AdjustStockForm, EditProductForm, StockInForm } from "./forms";
+import { AddProductModal, AdjustStockModal, EditProductModal, StockInModal } from "./forms";
+import { btnSecondarySm } from "@/components/form-styles";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 import type { MovementType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -18,10 +20,21 @@ const TYPE_LABELS: Record<MovementType, string> = {
   adjustment: "Adjustment",
 };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="mt-6 rounded border border-gray-300 bg-white p-5">
-      <h2 className="text-lg font-bold text-black">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-black">{title}</h2>
+        {actions}
+      </div>
       {children}
     </section>
   );
@@ -67,33 +80,18 @@ export default async function StockPage({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-black">Stock</h1>
-
-      <Section title="Add Product">
-        <AddProductForm />
-      </Section>
-
-      <Section title="Stock In">
-        {activeProducts.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">Add a product first, then record stock coming in.</p>
-        ) : (
-          <StockInForm products={activeProducts} />
-        )}
-      </Section>
-
-      <Section title="Stock Adjustment">
-        {activeProducts.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">No active products to adjust.</p>
-        ) : (
-          <>
-            <p className="mt-2 text-sm text-gray-600">
-              Use only for corrections (damage, counting difference). Every adjustment needs a reason
-              and is written to Stock History.
-            </p>
-            <AdjustStockForm products={activeProducts} />
-          </>
-        )}
-      </Section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-black">Stock</h1>
+        <div className="flex flex-wrap gap-2">
+          <AddProductModal />
+          {activeProducts.length > 0 && (
+            <>
+              <StockInModal products={activeProducts} />
+              <AdjustStockModal products={activeProducts} />
+            </>
+          )}
+        </div>
+      </div>
 
       <Section title="Available Stock">
         <form method="get" className="mt-3 flex gap-2">
@@ -102,32 +100,39 @@ export default async function StockPage({
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search product…"
-            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black"
+            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#166534]"
           />
           <button
             type="submit"
-            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100"
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
           >
             Search
           </button>
         </form>
         {shown.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">
-            {products.length === 0
-              ? "No products yet. Add your first product above."
-              : "No products match this search."}
-          </p>
+          <div className="mt-3">
+            <p className="text-sm text-gray-600">
+              {products.length === 0
+                ? "No products yet."
+                : "No products match this search."}
+            </p>
+            {products.length === 0 && (
+              <div className="mt-3">
+                <AddProductModal />
+              </div>
+            )}
+          </div>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className={tableCls}>
               <thead>
-                <tr className="border-b border-gray-300 text-left">
-                  <th className="py-2 pr-3">Product</th>
-                  <th className="py-2 pr-3">Unit</th>
-                  <th className="py-2 pr-3">Available Qty</th>
-                  <th className="py-2 pr-3">Purchase Rate</th>
-                  <th className="py-2 pr-3">Sale Rate</th>
-                  <th className="py-2 pr-3">Stock Value</th>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Product</th>
+                  <th className={thCls}>Unit</th>
+                  <th className={thNumCls}>Available Qty</th>
+                  <th className={thNumCls}>Purchase Rate</th>
+                  <th className={thNumCls}>Sale Rate</th>
+                  <th className={thNumCls}>Stock Value</th>
                 </tr>
               </thead>
               <tbody>
@@ -137,7 +142,7 @@ export default async function StockPage({
                   return (
                     <tr
                       key={p.id}
-                      className={`border-b border-gray-200 ${low ? "bg-red-50" : ""} ${!p.is_active ? "opacity-60" : ""}`}
+                      className={`${rowCls} ${low ? "bg-red-50 hover:bg-red-50" : ""} ${!p.is_active ? "opacity-60" : ""}`}
                     >
                       <td className="py-2 pr-3 font-semibold text-black">
                         {p.name}
@@ -146,10 +151,10 @@ export default async function StockPage({
                         {!p.is_active ? <span className="ml-2 text-gray-500">Deactivated</span> : ""}
                       </td>
                       <td className="py-2 pr-3">{p.unit}</td>
-                      <td className="py-2 pr-3">{qty.toLocaleString("en-US")}</td>
-                      <td className="py-2 pr-3">{formatRs(p.purchase_rate)}</td>
-                      <td className="py-2 pr-3">{formatRs(p.sale_rate)}</td>
-                      <td className="py-2 pr-3">{formatRs(stockValue(p, qty))}</td>
+                      <td className={tdNumCls}>{qty.toLocaleString("en-US")}</td>
+                      <td className={tdNumCls}>{formatRs(p.purchase_rate)}</td>
+                      <td className={tdNumCls}>{formatRs(p.sale_rate)}</td>
+                      <td className={tdNumCls}>{formatRs(stockValue(p, qty))}</td>
                     </tr>
                   );
                 })}
@@ -166,28 +171,28 @@ export default async function StockPage({
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className={tableCls}>
               <thead>
-                <tr className="border-b border-gray-300 text-left">
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Product</th>
-                  <th className="py-2 pr-3">Type</th>
-                  <th className="py-2 pr-3">Qty In</th>
-                  <th className="py-2 pr-3">Qty Out</th>
-                  <th className="py-2 pr-3">Balance</th>
-                  <th className="py-2 pr-3">Reference</th>
-                  <th className="py-2 pr-3">Remarks</th>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Date</th>
+                  <th className={thCls}>Product</th>
+                  <th className={thCls}>Type</th>
+                  <th className={thNumCls}>Qty In</th>
+                  <th className={thNumCls}>Qty Out</th>
+                  <th className={thNumCls}>Balance</th>
+                  <th className={thCls}>Reference</th>
+                  <th className={thCls}>Remarks</th>
                 </tr>
               </thead>
               <tbody>
                 {historyRows.map((m) => (
-                  <tr key={m.id} className="border-b border-gray-200">
+                  <tr key={m.id} className={rowCls}>
                     <td className="py-2 pr-3">{m.date}</td>
                     <td className="py-2 pr-3">{productName(m.product_id)}</td>
                     <td className="py-2 pr-3">{TYPE_LABELS[m.type]}</td>
-                    <td className="py-2 pr-3">{m.qty_in || "—"}</td>
-                    <td className="py-2 pr-3">{m.qty_out || "—"}</td>
-                    <td className="py-2 pr-3">{m.balance.toLocaleString("en-US")}</td>
+                    <td className={tdNumCls}>{m.qty_in || "—"}</td>
+                    <td className={tdNumCls}>{m.qty_out || "—"}</td>
+                    <td className={tdNumCls}>{m.balance.toLocaleString("en-US")}</td>
                     <td className="py-2 pr-3">{m.ref_id ?? "—"}</td>
                     <td className="py-2 pr-3">{m.remarks || "—"}</td>
                   </tr>
@@ -204,17 +209,19 @@ export default async function StockPage({
         ) : (
           <ul className="mt-3 flex flex-col gap-4">
             {products.map((p) => (
-              <li key={p.id} className="border-b border-gray-200 pb-4">
-                <EditProductForm product={p} />
-                <form
-                  action={p.is_active ? deactivateProductAction : reactivateProductAction}
-                  className="mt-2"
-                >
+              <li
+                key={p.id}
+                className={`flex flex-wrap items-center gap-3 border-b border-gray-200 pb-4 ${!p.is_active ? "opacity-60" : ""}`}
+              >
+                <span className="text-sm font-semibold text-black">
+                  {p.name}
+                  {p.code ? ` (${p.code})` : ""}
+                  {!p.is_active ? <span className="ml-2 font-normal text-gray-500">Deactivated</span> : ""}
+                </span>
+                <EditProductModal product={p} />
+                <form action={p.is_active ? deactivateProductAction : reactivateProductAction}>
                   <input type="hidden" name="id" value={p.id} />
-                  <button
-                    type="submit"
-                    className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-black hover:bg-gray-100"
-                  >
+                  <button type="submit" className={btnSecondarySm}>
                     {p.is_active ? "Deactivate" : "Reactivate"}
                   </button>
                 </form>
