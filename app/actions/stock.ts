@@ -1,0 +1,103 @@
+// Stock server actions (Brief section 3, module 02).
+// Stock only ever changes through a logged movement row: Stock In,
+// opening, sale (Phase 2) or adjustment with a reason. Nobody types
+// directly over the available quantity.
+
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { appendRow, readTable } from "@/lib/store";
+import { parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
+import { availableStock } from "@/lib/calc";
+import { requireAuth } from "@/lib/auth";
+import type { ActionState } from "./products";
+
+const fail = (message: string): ActionState => ({ ok: false, message });
+const done = (message: string): ActionState => ({ ok: true, message });
+
+function validDate(raw: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
+}
+
+export async function stockInAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAuth();
+  const date = validDate(String(formData.get("date") ?? "").trim());
+  const productId = String(formData.get("product_id") ?? "");
+  const qty = parseQtyInput(formData.get("quantity"));
+  const rateRaw = String(formData.get("purchase_rate") ?? "").trim();
+  const remarks = String(formData.get("remarks") ?? "").trim();
+
+  if (!productId) return fail("Select a product.");
+  const products = await readTable("products");
+  const product = products.find((p) => p.id === productId && p.is_active);
+  if (!product) return fail("Product not found or deactivated.");
+  if (qty === null || qty <= 0) return fail("Quantity must be more than 0.");
+  // Rate defaults to the product's purchase rate when left blank.
+  const rate = rateRaw === "" ? product.purchase_rate : parseAmountInput(rateRaw);
+  if (rate === null) return fail("Purchase rate must be a valid amount (0 or more).");
+
+  await appendRow("stock_movements", {
+    date,
+    product_id: productId,
+    type: "in",
+    qty_in: qty,
+    qty_out: 0,
+    rate,
+    ref_type: null,
+    ref_id: null,
+    remarks,
+  });
+
+  revalidatePath("/stock");
+  revalidatePath("/");
+  return done(`Stock In saved: ${qty} ${product.unit} of "${product.name}".`);
+}
+
+export async function adjustStockAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAuth();
+  const date = validDate(String(formData.get("date") ?? "").trim());
+  const productId = String(formData.get("product_id") ?? "");
+  const raw = String(formData.get("adjustment") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  if (!productId) return fail("Select a product.");
+  const products = await readTable("products");
+  const product = products.find((p) => p.id === productId && p.is_active);
+  if (!product) return fail("Product not found or deactivated.");
+  // Adjustment is signed: +10 adds stock, -5 removes stock.
+  const adj = raw === "" ? NaN : Number(raw);
+  if (!Number.isFinite(adj) || adj === 0) {
+    return fail("Adjustment must be a number other than 0 (e.g. 10 or -5).");
+  }
+  if (!reason) return fail("A reason is required for every adjustment.");
+
+  const current = await availableStock(productId);
+  const next = current + adj;
+  if (next < 0) {
+    return fail(
+      `Cannot adjust by ${adj}: available stock is only ${current} ${product.unit}.`,
+    );
+  }
+
+  await appendRow("stock_movements", {
+    date,
+    product_id: productId,
+    type: "adjustment",
+    qty_in: adj > 0 ? adj : 0,
+    qty_out: adj < 0 ? -adj : 0,
+    rate: product.purchase_rate,
+    ref_type: null,
+    ref_id: null,
+    remarks: reason,
+  });
+
+  revalidatePath("/stock");
+  revalidatePath("/");
+  return done(`Stock adjusted for "${product.name}": ${adj > 0 ? "+" : ""}${adj} ${product.unit}.`);
+}

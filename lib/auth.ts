@@ -8,6 +8,7 @@
 
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { randomUUID } from "crypto";
 import { readTable, writeTable } from "./store";
 import type { Session } from "./types";
@@ -67,4 +68,11 @@ export async function getSessionToken(): Promise<string | undefined> {
 /** True when the current request carries a valid session. */
 export async function isLoggedIn(): Promise<boolean> {
   return isValidSession(await getSessionToken());
+}
+
+/** Server-action / page guard: send logged-out users to /login. */
+export async function requireAuth(): Promise<void> {
+  if (!(await isLoggedIn())) {
+    redirect("/login");
+  }
 }
