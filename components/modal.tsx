@@ -1,0 +1,96 @@
+// Shared Modal — the only modal in the app. Plain React + Tailwind,
+// no dependencies. Flat styling to match the rest of the app: white
+// panel, gray border, subtle shadow only. No gradients, no glass.
+//
+// Closes on Escape and on backdrop click, focuses the panel on open,
+// locks body scroll while open, and unmounts its children when closed
+// (so a form inside starts fresh every time it opens).
+
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+const SIZES = {
+  sm: "max-w-md",
+  md: "max-w-lg",
+  lg: "max-w-4xl",
+} as const;
+
+export type ModalSize = keyof typeof SIZES;
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  size = "md",
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  size?: ModalSize;
+  children: ReactNode;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Close on Escape.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  // Lock body scroll while open, and focus the panel.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open ]);
+
+  if (!open || !mounted) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 print:hidden sm:items-center"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`my-4 w-full ${SIZES[size]} rounded border border-gray-300 bg-white shadow-lg focus:outline-none sm:my-0`}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3">
+          <h2 className="text-lg font-bold text-black">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded border border-gray-300 bg-white px-2 py-1 text-sm font-semibold text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="max-h-[calc(100vh-11rem)] overflow-y-auto px-5 py-4">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

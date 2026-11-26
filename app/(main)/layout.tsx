@@ -1,22 +1,11 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { isLoggedIn } from "@/lib/auth";
 import { getSettings } from "@/lib/db";
 import { logoutAction } from "@/app/actions/auth";
+import { NavLinks } from "@/components/nav-links";
 
 // Every protected page re-reads live data on each request.
 export const dynamic = "force-dynamic";
-
-// Plain sidebar labels exactly as the guide names the modules.
-const NAV = [
-  { href: "/", label: "Dashboard" },
-  { href: "/stock", label: "Stock" },
-  { href: "/sales", label: "Sales & Billing" },
-  { href: "/parties", label: "Parties" },
-  { href: "/expenses", label: "Expenses" },
-  { href: "/reports", label: "Reports" },
-  { href: "/settings", label: "Settings" },
-];
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
   // Real session check (the proxy refreshes the Supabase session).
@@ -37,17 +26,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           <p className="text-lg font-bold leading-tight">{settings.business_name}</p>
           <p className="text-xs text-gray-400">Trading &amp; Stock</p>
         </div>
-        <nav className="flex flex-row flex-wrap p-2 md:flex-col">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="rounded px-3 py-2 text-sm text-gray-200 hover:bg-gray-700"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+        <NavLinks />
       </aside>
 
       {/* Main column */}
@@ -57,7 +36,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           <form action={logoutAction}>
             <button
               type="submit"
-              className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-black hover:bg-gray-100"
+              className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
             >
               Logout
             </button>
