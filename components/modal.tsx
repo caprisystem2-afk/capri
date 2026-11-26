@@ -4,12 +4,17 @@
 //
 // Closes on Escape and on backdrop click, focuses the panel on open,
 // locks body scroll while open, and unmounts its children when closed
-// (so a form inside starts fresh every time it opens).
+// (so a form inside starts fresh every time it opens). Tab stays
+// trapped inside the panel, and closing returns focus to whatever
+// opened the modal (usually the trigger button).
 
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const SIZES = {
   sm: "max-w-md",
@@ -33,27 +38,50 @@ export function Modal({
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<Element | null>(null);
 
-  // Close on Escape.
+  // Close on Escape; keep Tab / Shift+Tab inside the panel.
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  // Lock body scroll while open, and focus the panel.
+  // Lock body scroll while open, focus the panel, and remember what
+  // had focus so closing can give it back (usually the trigger button).
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    previouslyFocusedRef.current = document.activeElement;
     panelRef.current?.focus();
     return () => {
       document.body.style.overflow = previous;
+      const el = previouslyFocusedRef.current;
+      if (el instanceof HTMLElement && document.contains(el)) el.focus();
     };
-  }, [open ]);
+  }, [open]);
 
   // Closed modals render nothing (so a form inside starts fresh on
   // every open). `open` is only ever true after a client interaction,
