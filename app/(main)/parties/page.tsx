@@ -140,7 +140,7 @@ export default async function PartiesPage({
                         <div className="flex gap-2">
                           <Link
                             href={`/parties/${p.id}`}
-                            className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+                            className={btnSecondarySm}
                           >
                             View
                           </Link>
