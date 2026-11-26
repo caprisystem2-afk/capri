@@ -43,10 +43,13 @@ export default async function DashboardPage() {
   ]);
   const stockMap = await availableStockMap();
 
+  // Total Stock = sum of available quantity of ALL products (Brief
+  // section 3, Dashboard: "Sum of available quantity of all
+  // products"), including deactivated ones — same set as /stock and
+  // the Stock Report list. A deactivated product still holds stock.
   let totalQty = 0;
   let totalValue = 0;
   for (const p of products) {
-    if (!p.is_active) continue;
     const qty = stockMap.get(p.id) ?? 0;
     totalQty += qty;
     totalValue += stockValue(p, qty);

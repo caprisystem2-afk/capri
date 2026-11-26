@@ -114,6 +114,13 @@ export default async function DailySalesReportPage({
           </table>
         </div>
       )}
+      {shown.length > 0 && (
+        <p className="mt-3 text-xs text-gray-500">
+          The Remaining total adds each bill&apos;s remaining balance, which includes that
+          party&apos;s previous balance at bill time (incl. previous balance) — it is not
+          bill-minus-paid for the period.
+        </p>
+      )}
     </div>
   );
 }
