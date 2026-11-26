@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { isLoggedIn } from "@/lib/auth";
-import { readSettings } from "@/lib/store";
+import { getSettings } from "@/lib/db";
 import { logoutAction } from "@/app/actions/auth";
 
-// Every protected page re-reads live JSON data on each request.
+// Every protected page re-reads live data on each request.
 export const dynamic = "force-dynamic";
 
 // Plain sidebar labels exactly as the guide names the modules.
@@ -19,11 +19,11 @@ const NAV = [
 ];
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
-  // Real session check (the proxy only checks the cookie exists).
+  // Real session check (the proxy refreshes the Supabase session).
   if (!(await isLoggedIn())) {
     redirect("/login");
   }
-  const settings = await readSettings();
+  const settings = await getSettings();
 
   return (
     // Sidebar on the left at desktop widths; stacked as a top bar on
