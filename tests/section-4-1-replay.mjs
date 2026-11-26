@@ -68,7 +68,9 @@ try {
 
   // --- Step 1: party 'Ali Traders', opening Rs. 20,000 ---
   await page.goto(BASE + "/parties", { waitUntil: "networkidle" });
-  const partyForm = page.locator("form", { has: page.getByRole("button", { name: "Add Party" }) });
+  // Add Party is a modal now: open it, then fill the form inside the dialog.
+  await page.getByRole("button", { name: "+ Add Party" }).first().click();
+  const partyForm = page.getByRole("dialog").locator("form");
   await partyForm.locator('input[name="name"]').fill("Ali Traders");
   await partyForm.locator('input[name="opening_balance"]').fill("20000");
   await partyForm.getByRole("button", { name: "Add Party" }).click();
@@ -85,7 +87,8 @@ try {
 
   // --- Step 2: product 'Item A', stock-in 100 pcs @ 120 / 150 ---
   await page.goto(BASE + "/stock", { waitUntil: "networkidle" });
-  const addForm = page.locator("form", { has: page.getByRole("button", { name: "Add Product" }) });
+  await page.getByRole("button", { name: "+ Add Product" }).first().click();
+  const addForm = page.getByRole("dialog").locator("form");
   await addForm.locator('input[name="name"]').fill("Item A");
   await addForm.locator('input[name="purchase_rate"]').fill("120");
   await addForm.locator('input[name="sale_rate"]').fill("150");
@@ -94,10 +97,17 @@ try {
   await page.waitForTimeout(1200);
   body = await bodyText(page);
   expectText(body, "Item A", "Step 2 — product 'Item A' appears on the Stock page");
-  const productId = await page.locator('input[type="hidden"][name="id"]').first().getAttribute("value");
-  check("Step 2 — product id found in edit form", !!productId, productId ?? "");
+  // The edit form (and its hidden id input) lives inside a closed
+  // modal, so read the product id from the backup API instead.
+  const productId = await page.evaluate(async () => {
+    const res = await fetch("/api/backup");
+    const bak = await res.json();
+    return bak.data.products.find((p) => p.name === "Item A")?.id;
+  });
+  check("Step 2 — product id found in backup", !!productId, productId ?? "");
 
-  const stockInForm = page.locator("form", { has: page.getByRole("button", { name: "Add Stock" }) });
+  await page.getByRole("button", { name: "Stock In" }).click();
+  const stockInForm = page.getByRole("dialog").locator("form");
   await stockInForm.locator('select[name="product_id"]').selectOption(productId);
   await stockInForm.locator('input[name="quantity"]').fill("100");
   await stockInForm.getByRole("button", { name: "Add Stock" }).click();
@@ -109,10 +119,11 @@ try {
   expectText(body, "Stock In", "Step 2 — Stock History shows a 'Stock In' entry");
 
   // --- Step 3: bill Item A x 100 @ 150 = Rs. 15,000, paid Rs. 10,000 ---
-  await page.goto(BASE + "/sales/new", { waitUntil: "networkidle" });
-  // NOTE: the header logout form is the first <form> in the DOM, so the
-  // bill form is the first form inside <main>.
-  const billForm = page.locator("main form").first();
+  await page.goto(BASE + "/sales", { waitUntil: "networkidle" });
+  // New Bill is a modal now: open it, then fill the form inside the
+  // dialog (the modal is portaled to <body>, not inside <main>).
+  await page.getByRole("button", { name: "+ New Bill" }).first().click();
+  const billForm = page.getByRole("dialog").locator("form");
   await billForm.locator("select").first().selectOption(partyId);
   await page.waitForTimeout(400);
   body = await bodyText(page);
@@ -161,7 +172,8 @@ try {
 
   // --- Step 6: expense Rs. 1,000 (Transport) -> dashboard expenses 1,000 ---
   await page.goto(BASE + "/expenses", { waitUntil: "networkidle" });
-  const expForm = page.locator("form", { has: page.getByRole("button", { name: "Add Expense" }) });
+  await page.getByRole("button", { name: "+ Add Expense" }).first().click();
+  const expForm = page.getByRole("dialog").locator("form");
   await expForm.locator('select[name="category_id"]').selectOption({ label: "Transport" });
   await expForm.locator('input[name="amount"]').fill("1000");
   await expForm.getByRole("button", { name: "Add Expense" }).click();

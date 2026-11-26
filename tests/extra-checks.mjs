@@ -40,10 +40,12 @@ try {
 
   // --- E1: change Item A rates; the saved bill and P&L must not move ---
   await page.goto(BASE + "/stock", { waitUntil: "networkidle" });
-  const editForm = page.locator("form", { has: page.locator('input[type="hidden"][name="id"][value="' + state.productId + '"]') }).first();
+  // Product edit lives in a modal now: open it from the product's row.
+  await page.locator("li", { hasText: "Item A" }).getByRole("button", { name: "Edit" }).click();
+  const editForm = page.getByRole("dialog").locator("form");
   await editForm.locator('input[name="purchase_rate"]').fill("130");
   await editForm.locator('input[name="sale_rate"]').fill("200");
-  await editForm.getByRole("button", { name: "Save", exact: true }).click();
+  await editForm.getByRole("button", { name: "Save Changes" }).click();
   await page.waitForTimeout(1200);
   let body = await bodyText(page);
   check("E1 — product edit saves (rate now Rs. 200 on /stock)", body.includes("Rs. 200"));
@@ -77,10 +79,19 @@ try {
   check("E3 — expenses filtered to Transport show the Rs. 1,000 entry", body.includes("Rs. 1,000"));
   check("E3 — daily summary groups the Rs. 1,000 under Transport", body.includes("Transport") && body.includes("Rs. 1,000"));
 
-  // --- E4: every route + report returns 200 ---
-  for (const route of ["/", "/stock", "/sales", "/sales/new", `/sales/${state.invoiceId}`, "/parties", `/parties/${state.partyId}`, "/payments/new", "/expenses", "/reports", "/reports/daily-sales", "/reports/stock", "/reports/outstanding", "/reports/payments", "/reports/expenses", "/reports/profit-loss", "/settings"]) {
+  // --- E4: every route + report returns 200; the two removed form
+  // pages redirect to the pages that now host their modals ---
+  for (const route of ["/", "/stock", "/sales", `/sales/${state.invoiceId}`, "/parties", `/parties/${state.partyId}`, "/expenses", "/reports", "/reports/daily-sales", "/reports/stock", "/reports/outstanding", "/reports/payments", "/reports/expenses", "/reports/profit-loss", "/settings"]) {
     const res = await page.request.get(BASE + route);
     check(`E4 — GET ${route} is 200`, res.status() === 200, `status ${res.status()}`);
+  }
+  for (const [route, target] of [["/sales/new", "/sales"], ["/payments/new", "/parties"]]) {
+    const res = await page.request.get(BASE + route, { maxRedirects: 0 });
+    check(
+      `E4 — GET ${route} redirects to ${target}`,
+      res.status() === 307 && res.headers()["location"] === target,
+      `status ${res.status()}, location ${res.headers()["location"] ?? ""}`,
+    );
   }
 } catch (e) {
   console.log("ERROR:", e?.message ?? e);

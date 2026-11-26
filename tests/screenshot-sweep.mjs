@@ -33,11 +33,9 @@ const ROUTES = [
   ["/", "dashboard", true],
   ["/stock", "stock", true],
   ["/sales", "sales", true],
-  ["/sales/new", "sales-new", true],
   [`/sales/${state.invoiceId}`, "sales-invoice", true],
   ["/parties", "parties", true],
   [`/parties/${state.partyId}`, "party-detail", true],
-  ["/payments/new", "payments-new", true],
   ["/expenses", "expenses", true],
   ["/reports", "reports", true],
   ["/reports/daily-sales", "report-daily-sales", true],
@@ -101,15 +99,42 @@ try {
     await page.close();
   }
 
-  // ---- Interactivity probe: "+ Add Row" on /sales/new adds a row ----
+  // ---- Modal shots: New Bill on /sales, Receive Payment on /parties ----
+  // (The old /sales/new and /payments/new routes now redirect, so they
+  // would only duplicate the /sales and /parties shots.)
+  for (const [label, vp] of [
+    ["desktop", { width: 1280, height: 900 }],
+    ["mobile", { width: 390, height: 844 }],
+  ]) {
+    const dir = path.join(DIR, "screenshots", label);
+    const page = await browser.newPage({ viewport: vp });
+    page.on("pageerror", (e) => console.log(`PAGE ERROR (${label}):`, String(e)));
+    await login(page);
+    await page.goto(BASE + "/sales", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "+ New Bill" }).first().click();
+    await page.waitForTimeout(500);
+    check(`sweep ${label}/sales-new-bill-modal — modal opened`, (await page.getByRole("dialog").count()) === 1);
+    await page.screenshot({ path: path.join(dir, "sales-new-bill-modal.png"), fullPage: true });
+    await page.keyboard.press("Escape");
+    await page.goto(BASE + "/parties", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Receive Payment" }).click();
+    await page.waitForTimeout(500);
+    check(`sweep ${label}/payments-new-modal — modal opened`, (await page.getByRole("dialog").count()) === 1);
+    await page.screenshot({ path: path.join(dir, "payments-new-modal.png"), fullPage: true });
+    await page.close();
+  }
+
+  // ---- Interactivity probe: "+ Add Row" in the New Bill modal adds a row ----
   const probe = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await login(probe);
-  await probe.goto(BASE + "/sales/new", { waitUntil: "networkidle" });
-  const rowsBefore = await probe.locator("main form section").nth(1).locator("select").count();
-  await probe.getByRole("button", { name: "+ Add Row" }).click();
+  await probe.goto(BASE + "/sales", { waitUntil: "networkidle" });
+  await probe.getByRole("button", { name: "+ New Bill" }).first().click();
+  const billDialog = probe.getByRole("dialog");
+  const rowsBefore = await billDialog.locator("form section").nth(1).locator("select").count();
+  await billDialog.getByRole("button", { name: "+ Add Row" }).click();
   await probe.waitForTimeout(500);
-  const rowsAfter = await probe.locator("main form section").nth(1).locator("select").count();
-  check("probe — '+ Add Row' on /sales/new adds a row", rowsAfter === rowsBefore + 1, `${rowsBefore} -> ${rowsAfter}`);
+  const rowsAfter = await billDialog.locator("form section").nth(1).locator("select").count();
+  check("probe — '+ Add Row' in the New Bill modal adds a row", rowsAfter === rowsBefore + 1, `${rowsBefore} -> ${rowsAfter}`);
 
   // ---- Print check: invoice + P&L as A4 PDFs ----
   const printDir = path.join(DIR, "prints");
@@ -138,7 +163,8 @@ try {
 
   // Marker product, then restore the backup taken seconds before.
   await ctx.goto(BASE + "/stock", { waitUntil: "networkidle" });
-  const addForm = ctx.locator("form", { has: ctx.getByRole("button", { name: "Add Product" }) });
+  await ctx.getByRole("button", { name: "+ Add Product" }).first().click();
+  const addForm = ctx.getByRole("dialog").locator("form");
   await addForm.locator('input[name="name"]').fill("MARKER-DELETE-ME");
   await addForm.locator('input[name="purchase_rate"]').fill("1");
   await addForm.locator('input[name="sale_rate"]').fill("2");

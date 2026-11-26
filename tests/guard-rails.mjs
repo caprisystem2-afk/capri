@@ -37,9 +37,9 @@ async function stockQty(page) {
   return ((await row.locator("td").nth(2).textContent()) ?? "").trim();
 }
 async function pickParty(page, form, partyId) {
-  // /payments/new shows a party <select> when several parties exist,
-  // but a fixed hidden input (now with the party name shown) when
-  // there is only one active party.
+  // The Receive Payment modal shows a party <select> when several
+  // parties exist, but a fixed hidden input (now with the party name
+  // shown) when there is only one active party.
   const select = form.locator('select[name="party_id"]');
   if ((await select.count()) > 0) {
     await select.selectOption(partyId);
@@ -49,6 +49,18 @@ async function pickParty(page, form, partyId) {
     const shown = await bodyText(page);
     check("payment form shows which party the payment is for", shown.includes("Ali Traders"));
   }
+}
+// New Bill and Receive Payment are modals now: open them from /sales
+// and /parties, then return the form inside the open dialog.
+async function openBillModal(page) {
+  await page.goto(BASE + "/sales", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "+ New Bill" }).first().click();
+  return page.getByRole("dialog").locator("form");
+}
+async function openPaymentModal(page) {
+  await page.goto(BASE + "/parties", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Receive Payment" }).click();
+  return page.getByRole("dialog").locator("form");
 }
 async function partyBalanceText(page) {
   await page.goto(BASE + "/parties/" + partyId, { waitUntil: "networkidle" });
@@ -66,8 +78,7 @@ try {
   await page.waitForURL(BASE + "/", { timeout: 15000 });
 
   // --- G1: over-sell blocked (stock is 0 after the §4.1 bill) ---
-  await page.goto(BASE + "/sales/new", { waitUntil: "networkidle" });
-  const billForm = page.locator("main form").first();
+  const billForm = await openBillModal(page);
   await billForm.locator("select").first().selectOption(partyId);
   const itemsSection = billForm.locator("section").nth(1);
   await itemsSection.locator("select").first().selectOption(productId);
@@ -94,8 +105,7 @@ try {
   check("G2 — party balance is back to Rs. 20,000", body.includes("Rs. 20,000") && !body.includes("Rs. 25,000"));
 
   // --- G3: next bill gets INV-0002 (number never reused) ---
-  await page.goto(BASE + "/sales/new", { waitUntil: "networkidle" });
-  const form2 = page.locator("main form").first();
+  const form2 = await openBillModal(page);
   await form2.locator("select").first().selectOption(partyId);
   const items2 = form2.locator("section").nth(1);
   await items2.locator("select").first().selectOption(productId);
@@ -114,8 +124,7 @@ try {
   check("G3 — party balance is Rs. 21,500 (20,000 + 1,500)", body.includes("Rs. 21,500"));
 
   // --- G4: standalone payment reduces the balance ---
-  await page.goto(BASE + "/payments/new", { waitUntil: "networkidle" });
-  const payForm = page.locator("main form").first();
+  const payForm = await openPaymentModal(page);
   await pickParty(page, payForm, partyId);
   await payForm.locator('input[name="amount"]').fill("500");
   await payForm.getByRole("button", { name: "Receive Payment" }).click();
@@ -124,8 +133,7 @@ try {
   check("G4 — standalone payment of Rs. 500: balance Rs. 21,000", body.includes("Rs. 21,000"));
 
   // --- G5: over-payment shows as Credit ---
-  await page.goto(BASE + "/payments/new", { waitUntil: "networkidle" });
-  const payForm2 = page.locator("main form").first();
+  const payForm2 = await openPaymentModal(page);
   await pickParty(page, payForm2, partyId);
   await payForm2.locator('input[name="amount"]').fill("25000");
   await payForm2.getByRole("button", { name: "Receive Payment" }).click();
