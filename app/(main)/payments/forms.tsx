@@ -1,21 +1,20 @@
 // Receive Payment forms (client components). Money is typed in rupees;
-// the action converts to paisa. Used on the party detail page (party
-// fixed) and on /payments/new (party chosen from the list).
+// the action converts to paisa. Shown inside a Modal — see the
+// ReceivePaymentModal launcher at the bottom of this file. Used on the
+// Parties list (party chosen from the list) and on the party detail
+// page (party fixed).
 
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { receivePaymentAction, deletePaymentAction } from "@/app/actions/payments";
 import type { ActionState } from "@/app/actions/products";
 import { todayISO } from "@/lib/money";
 import type { Party } from "@/lib/types";
+import { Modal } from "@/components/modal";
+import { btnDangerSm, btnPrimary, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
-
-const inputCls = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
-const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
-const btnCls =
-  "rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60";
 
 function Message({ state }: { state: ActionState }) {
   if (!state.message) return null;
@@ -35,19 +34,24 @@ function Message({ state }: { state: ActionState }) {
 export function ReceivePaymentForm({
   parties,
   defaultPartyId,
+  onSuccess,
 }: {
   /** Active parties to choose from; pass a single party to fix it. */
   parties: Party[];
   defaultPartyId?: string;
+  onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(receivePaymentAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   const fixedParty = parties.length === 1;
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {fixedParty ? (
         <>
           <input type="hidden" name="party_id" value={parties[0].id} />
-          <p className="text-sm text-gray-700">
+          <p className="text-sm text-gray-700 sm:col-span-2">
             Party: <span className="font-semibold text-black">{parties[0].name}</span>
           </p>
         </>
@@ -88,11 +92,11 @@ export function ReceivePaymentForm({
         <input name="remarks" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={pending} className={btnCls}>
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Receive Payment"}
         </button>
       </div>
-      <div className="sm:col-span-2 lg:col-span-4">
+      <div className="sm:col-span-2">
         <Message state={state} />
         <p className="mt-2 text-xs text-gray-500">
           Paying more than the party owes is allowed — the extra amount is kept as a credit
@@ -100,6 +104,35 @@ export function ReceivePaymentForm({
         </p>
       </div>
     </form>
+  );
+}
+
+export function ReceivePaymentModal({
+  parties,
+  defaultPartyId,
+}: {
+  parties: Party[];
+  defaultPartyId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const fixedParty = parties.length === 1;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        Receive Payment
+      </button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={fixedParty ? `Receive Payment — ${parties[0].name}` : "Receive Payment"}
+      >
+        <ReceivePaymentForm
+          parties={parties}
+          defaultPartyId={defaultPartyId}
+          onSuccess={() => setOpen(false)}
+        />
+      </Modal>
+    </>
   );
 }
 
@@ -120,7 +153,7 @@ export function DeletePaymentButton({ paymentId, amountLabel }: { paymentId: str
             e.preventDefault();
           }
         }}
-        className="rounded border border-red-300 bg-white px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+        className={btnDangerSm}
       >
         Delete
       </button>

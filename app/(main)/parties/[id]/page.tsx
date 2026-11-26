@@ -9,15 +9,27 @@ import { notFound } from "next/navigation";
 import { getInvoices, getParties, getPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyBalance, partyLedger, partyTotals } from "@/lib/calc";
-import { EditPartyForm } from "../forms";
-import { DeletePaymentButton, ReceivePaymentForm } from "../../payments/forms";
+import { EditPartyModal } from "../forms";
+import { DeletePaymentButton, ReceivePaymentModal } from "../../payments/forms";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="mt-6 rounded border border-gray-300 bg-white p-5">
-      <h2 className="text-lg font-bold text-black">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-black">{title}</h2>
+        {actions}
+      </div>
       {children}
     </section>
   );
@@ -67,10 +79,13 @@ export default async function PartyDetailPage({
           ← Back to Parties
         </Link>
       </p>
-      <h1 className="mt-2 text-2xl font-bold text-black">
-        {party.name}
-        {!party.is_active ? <span className="ml-2 text-base font-normal text-gray-500">(Deactivated)</span> : ""}
-      </h1>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-black">
+          {party.name}
+          {!party.is_active ? <span className="ml-2 text-base font-normal text-gray-500">(Deactivated)</span> : ""}
+        </h1>
+        <EditPartyModal party={party} />
+      </div>
 
       {msg && (
         <p className="mt-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
@@ -119,37 +134,38 @@ export default async function PartyDetailPage({
         </div>
       </Section>
 
-      <Section title="Receive Payment">
-        {party.is_active ? (
-          <ReceivePaymentForm parties={[party]} />
-        ) : (
-          <p className="mt-3 text-sm text-gray-600">
-            This party is deactivated — reactivate it from the Parties list before receiving a
-            payment.
-          </p>
-        )}
-      </Section>
-
-      <Section title="Payments">
+      <Section
+        title="Payments"
+        actions={
+          party.is_active ? (
+            <ReceivePaymentModal parties={[party]} />
+          ) : (
+            <span className="text-sm text-gray-600">
+              This party is deactivated — reactivate it from the Parties list before receiving a
+              payment.
+            </span>
+          )
+        }
+      >
         {partyPayments.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">No payments received from this party yet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className={tableCls}>
               <thead>
-                <tr className="border-b border-gray-300 text-left">
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Amount</th>
-                  <th className="py-2 pr-3">Linked Bill</th>
-                  <th className="py-2 pr-3">Remarks</th>
-                  <th className="py-2 pr-3">Actions</th>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Date</th>
+                  <th className={thNumCls}>Amount</th>
+                  <th className={thCls}>Linked Bill</th>
+                  <th className={thCls}>Remarks</th>
+                  <th className={thCls}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {partyPayments.map((pay) => (
-                  <tr key={pay.id} className="border-b border-gray-200">
+                  <tr key={pay.id} className={rowCls}>
                     <td className="py-2 pr-3">{pay.date}</td>
-                    <td className="py-2 pr-3 font-semibold text-black">{formatRs(pay.amount)}</td>
+                    <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(pay.amount)}</td>
                     <td className="py-2 pr-3">
                       {pay.invoice_id ? (
                         <Link
@@ -187,36 +203,36 @@ export default async function PartyDetailPage({
       </Section>
 
       <Section title="Party Ledger">
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Date</th>
-                <th className="py-2 pr-3">Description</th>
-                <th className="py-2 pr-3">Debit (Bill)</th>
-                <th className="py-2 pr-3">Credit (Payment)</th>
-                <th className="py-2 pr-3">Running Balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ledger.map((row, i) => (
-                <tr key={i} className="border-b border-gray-200">
-                  <td className="py-2 pr-3">{row.date}</td>
-                  <td className="py-2 pr-3">{row.description}</td>
-                  <td className="py-2 pr-3">{row.debit > 0 ? formatRs(row.debit) : "—"}</td>
-                  <td className="py-2 pr-3">{row.credit > 0 ? formatRs(row.credit) : "—"}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">
-                    {row.balance < 0 ? `Credit ${formatRs(-row.balance)}` : formatRs(row.balance)}
-                  </td>
+        {ledger.length === 0 ? (
+          <p className="mt-3 text-sm text-gray-600">No ledger entries yet.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className={tableCls}>
+              <thead>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Date</th>
+                  <th className={thCls}>Description</th>
+                  <th className={thNumCls}>Debit (Bill)</th>
+                  <th className={thNumCls}>Credit (Payment)</th>
+                  <th className={thNumCls}>Running Balance</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Section>
-
-      <Section title="Edit Party">
-        <EditPartyForm party={party} />
+              </thead>
+              <tbody>
+                {ledger.map((row, i) => (
+                  <tr key={i} className={rowCls}>
+                    <td className="py-2 pr-3">{row.date}</td>
+                    <td className="py-2 pr-3">{row.description}</td>
+                    <td className={tdNumCls}>{row.debit > 0 ? formatRs(row.debit) : "—"}</td>
+                    <td className={tdNumCls}>{row.credit > 0 ? formatRs(row.credit) : "—"}</td>
+                    <td className={`${tdNumCls} font-semibold text-black`}>
+                      {row.balance < 0 ? `Credit ${formatRs(-row.balance)}` : formatRs(row.balance)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Section>
     </div>
   );

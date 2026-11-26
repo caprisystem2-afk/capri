@@ -57,6 +57,6 @@ export async function saveSettingsAction(
 
   revalidatePath("/");
   revalidatePath("/settings");
-  revalidatePath("/sales/new");
+  revalidatePath("/sales");
   return done("Settings saved.");
 }

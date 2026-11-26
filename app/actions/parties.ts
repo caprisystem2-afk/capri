@@ -57,7 +57,7 @@ export async function addPartyAction(
   if (error) return fail(error.message);
 
   revalidatePath("/parties");
-  revalidatePath("/sales/new");
+  revalidatePath("/sales");
   return done(`Party "${f.name}" saved.`);
 }
 
@@ -131,7 +131,7 @@ export async function updatePartyAction(
 
   revalidatePath("/parties");
   revalidatePath(`/parties/${id}`);
-  revalidatePath("/sales/new");
+  revalidatePath("/sales");
   return done(`Party "${f.name}" updated.`);
 }
 

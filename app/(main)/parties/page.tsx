@@ -1,20 +1,34 @@
 // Parties page (Brief section 3, module 04): party list with search,
-// Add Party form, and per-party totals. Balances are derived live
-// (opening + bills − payments) via lib/calc.ts.
+// Add Party and Receive Payment in modals, and per-party totals.
+// Balances are derived live (opening + bills − payments) via lib/calc.ts.
 
 import Link from "next/link";
 import { getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyBalance, partyTotals } from "@/lib/calc";
 import { deletePartyAction, reactivatePartyAction } from "@/app/actions/parties";
-import { AddPartyForm } from "./forms";
+import { AddPartyModal, EditPartyModal } from "./forms";
+import { ReceivePaymentModal } from "../payments/forms";
+import { btnDangerSm, btnSecondarySm } from "@/components/form-styles";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="mt-6 rounded border border-gray-300 bg-white p-5">
-      <h2 className="text-lg font-bold text-black">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-black">{title}</h2>
+        {actions}
+      </div>
       {children}
     </section>
   );
@@ -36,6 +50,7 @@ export default async function PartiesPage({
       p.phone.toLowerCase().includes(query) ||
       p.city.toLowerCase().includes(query),
   );
+  const activeParties = parties.filter((p) => p.is_active);
 
   // Totals per party, computed live from invoices + payments.
   const totals = new Map<string, { totalBills: number; paymentsReceived: number; balance: number }>();
@@ -46,25 +61,19 @@ export default async function PartiesPage({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-black">Parties</h1>
-      <p className="mt-2 text-sm">
-        <Link
-          href="/payments/new"
-          className="rounded bg-[#166534] px-3 py-2 text-sm font-semibold text-white hover:bg-[#14532d]"
-        >
-          Receive Payment
-        </Link>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-black">Parties</h1>
+        <div className="flex flex-wrap gap-2">
+          <AddPartyModal />
+          {activeParties.length > 0 && <ReceivePaymentModal parties={activeParties} />}
+        </div>
+      </div>
 
       {msg && (
         <p className="mt-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
           {msg}
         </p>
       )}
-
-      <Section title="Add Party">
-        <AddPartyForm />
-      </Section>
 
       <Section title="Party List">
         <form method="get" className="mt-3 flex gap-2">
@@ -73,40 +82,47 @@ export default async function PartiesPage({
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search name, phone or city…"
-            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black"
+            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#166534]"
           />
           <button
             type="submit"
-            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100"
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
           >
             Search
           </button>
         </form>
 
         {shown.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">
-            {parties.length === 0
-              ? "No parties yet. Add your first party above."
-              : "No parties match this search."}
-          </p>
+          <div className="mt-3">
+            <p className="text-sm text-gray-600">
+              {parties.length === 0
+                ? "No parties yet."
+                : "No parties match this search."}
+            </p>
+            {parties.length === 0 && (
+              <div className="mt-3">
+                <AddPartyModal />
+              </div>
+            )}
+          </div>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className={tableCls}>
               <thead>
-                <tr className="border-b border-gray-300 text-left">
-                  <th className="py-2 pr-3">Party</th>
-                  <th className="py-2 pr-3">Phone</th>
-                  <th className="py-2 pr-3">Total Bills</th>
-                  <th className="py-2 pr-3">Payments Received</th>
-                  <th className="py-2 pr-3">Remaining Balance</th>
-                  <th className="py-2 pr-3">Actions</th>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Party</th>
+                  <th className={thCls}>Phone</th>
+                  <th className={thNumCls}>Total Bills</th>
+                  <th className={thNumCls}>Payments Received</th>
+                  <th className={thNumCls}>Remaining Balance</th>
+                  <th className={thCls}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((p) => {
                   const t = totals.get(p.id)!;
                   return (
-                    <tr key={p.id} className={`border-b border-gray-200 ${!p.is_active ? "opacity-60" : ""}`}>
+                    <tr key={p.id} className={`${rowCls} ${!p.is_active ? "opacity-60" : ""}`}>
                       <td className="py-2 pr-3 font-semibold text-black">
                         <Link href={`/parties/${p.id}`} className="text-[#166534] underline">
                           {p.name}
@@ -115,25 +131,26 @@ export default async function PartiesPage({
                         {!p.is_active ? <span className="ml-2 text-gray-500">Deactivated</span> : ""}
                       </td>
                       <td className="py-2 pr-3">{p.phone || "—"}</td>
-                      <td className="py-2 pr-3">{formatRs(t.totalBills)}</td>
-                      <td className="py-2 pr-3">{formatRs(t.paymentsReceived)}</td>
-                      <td className="py-2 pr-3 font-semibold text-black">
+                      <td className={tdNumCls}>{formatRs(t.totalBills)}</td>
+                      <td className={tdNumCls}>{formatRs(t.paymentsReceived)}</td>
+                      <td className={`${tdNumCls} font-semibold text-black`}>
                         {t.balance < 0 ? `Credit ${formatRs(-t.balance)}` : formatRs(t.balance)}
                       </td>
                       <td className="py-2 pr-3">
                         <div className="flex gap-2">
                           <Link
                             href={`/parties/${p.id}`}
-                            className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100"
+                            className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
                           >
-                            View / Edit
+                            View
                           </Link>
+                          <EditPartyModal party={p} />
                           {p.is_active ? (
                             <form action={deletePartyAction}>
                               <input type="hidden" name="id" value={p.id} />
                               <button
                                 type="submit"
-                                className="rounded border border-red-300 bg-white px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                                className={btnDangerSm}
                                 title="A party with bills or payments is deactivated instead of deleted."
                               >
                                 Delete
@@ -142,10 +159,7 @@ export default async function PartiesPage({
                           ) : (
                             <form action={reactivatePartyAction}>
                               <input type="hidden" name="id" value={p.id} />
-                              <button
-                                type="submit"
-                                className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100"
-                              >
+                              <button type="submit" className={btnSecondarySm}>
                                 Reactivate
                               </button>
                             </form>

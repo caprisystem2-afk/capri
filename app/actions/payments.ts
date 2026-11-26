@@ -71,7 +71,6 @@ export async function receivePaymentAction(
   const balance = await partyBalance(partyId);
   revalidatePath(`/parties/${partyId}`);
   revalidatePath("/parties");
-  revalidatePath("/payments/new");
   revalidatePath("/");
 
   const balanceNote =
