@@ -1,22 +1,52 @@
 // Backup restore server action (Brief section 7.2, Phase 3).
-// Manual restore only — there is no automatic daily backup in this
-// local-first build. The whole file is validated BEFORE anything is
-// written, so a bad backup writes nothing. On success every data file
-// is replaced (each write is atomic: temp file + rename, see
-// lib/store.ts). Sessions are NOT part of a backup and are left alone,
-// so restoring never logs the admin out. settings.last_invoice_no is
-// restored with the settings file, so invoice numbers are never reused.
+// Manual restore only — there is no automatic daily backup. The whole
+// file is validated BEFORE anything is written, so a bad backup writes
+// nothing. On success the organization's data in Supabase is replaced:
+// deletes then inserts, in dependency order so foreign keys never
+// break. Settings is NOT deleted — it is upserted by organization_id,
+// including settings.last_invoice_no, so invoice numbers are never
+// reused. Supabase Auth sessions are NOT part of a backup and are left
+// alone, so restoring never logs the owner out. Backup rows carry no
+// organization_id, so every inserted row is stamped with the caller's
+// organization id (from getOrganizationId). All of it runs through the
+// normal user client, so RLS scopes every delete and insert to the
+// caller's organization.
 
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { writeTable } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { getOrganizationId } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
-import { BACKUP_TABLES, validateBackup } from "@/lib/backup";
+import { validateBackup } from "@/lib/backup";
 import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
 const done = (message: string): ActionState => ({ ok: true, message });
+
+// Deletes first (children before parents), so no foreign key breaks.
+const DELETE_ORDER = [
+  "stock_movements",
+  "invoice_items",
+  "payments",
+  "invoices",
+  "expenses",
+  "products",
+  "parties",
+  "expense_categories",
+] as const;
+
+// Inserts next (parents before children), so every reference exists.
+const INSERT_ORDER = [
+  "expense_categories",
+  "products",
+  "parties",
+  "invoices",
+  "invoice_items",
+  "payments",
+  "stock_movements",
+  "expenses",
+] as const;
 
 export async function restoreBackupAction(
   _prev: ActionState,
@@ -38,10 +68,48 @@ export async function restoreBackupAction(
   const checked = validateBackup(parsed);
   if (!checked.ok) return fail(checked.message);
 
+  const organizationId = await getOrganizationId();
+  if (!organizationId) {
+    return fail("No organization linked to this account. Link your login in Supabase first.");
+  }
+
   // Validation passed for the whole file; only now write anything.
   // The cast is safe: validateBackup checked every table's shape.
-  for (const table of BACKUP_TABLES) {
-    await writeTable(table, checked.data[table] as never);
+  const supabase = await createClient();
+  const data = checked.data;
+
+  for (const table of DELETE_ORDER) {
+    const { error } = await supabase.from(table).delete().not("id", "is", null);
+    if (error) {
+      return fail(`Could not restore the backup: clearing ${table} failed (${error.message}).`);
+    }
+  }
+
+  for (const table of INSERT_ORDER) {
+    const rows = data[table] as Record<string, unknown>[];
+    if (rows.length === 0) continue;
+    const withOrg = rows.map((row) => ({ ...row, organization_id: organizationId }));
+    const { error } = await supabase.from(table).insert(withOrg);
+    if (error) {
+      return fail(`Could not restore the backup: saving ${table} failed (${error.message}).`);
+    }
+  }
+
+  const settings = data.settings as Record<string, unknown>;
+  const { error: settingsError } = await supabase.from("settings").upsert(
+    {
+      organization_id: organizationId,
+      business_name: settings.business_name as string,
+      address: typeof settings.address === "string" ? settings.address : "",
+      phone: typeof settings.phone === "string" ? settings.phone : "",
+      invoice_prefix: settings.invoice_prefix as string,
+      last_invoice_no:
+        typeof settings.last_invoice_no === "number" ? settings.last_invoice_no : 0,
+    },
+    { onConflict: "organization_id" },
+  );
+  if (settingsError) {
+    return fail(`Could not restore the backup: saving settings failed (${settingsError.message}).`);
   }
 
   revalidatePath("/");
