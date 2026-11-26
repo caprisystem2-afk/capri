@@ -5,6 +5,21 @@
 > original local-JSON build (Phase 5); the §4.1/§9 evidence was
 > produced against that build, and the demo login mentioned below no
 > longer exists.
+>
+> Modal pass (2026-11-27): the add/edit forms that used to sit as inline
+> sections on their pages now open in the shared Modal
+> (components/modal.tsx, with a focus trap and focus return on close):
+> New Bill on /sales; Add / Edit Product, Stock In and Adjust Stock on
+> /stock; Add / Edit Party and Receive Payment on /parties and the party
+> detail page; Add / Edit Expense and Add / Rename Category on
+> /expenses. /sales/new and /payments/new are redirect stubs to /sales
+> and /parties, so old bookmarks keep working. The four Playwright
+> scripts were updated to open the modals first
+> (tests/section-4-1-replay.mjs, guard-rails.mjs, screenshot-sweep.mjs,
+> extra-checks.mjs — the sweep now shoots the two modals instead of the
+> removed routes, still 36 screenshots). Reports tables and the invoice
+> items table now use the shared table styles from
+> components/table-styles.ts.
 
 Built from the Tricky Tech Developer Brief v1.0 (2026-11-19). Six modules,
 web app, single admin, local-first: the whole database is JSON files under

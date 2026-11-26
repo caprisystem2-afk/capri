@@ -103,9 +103,10 @@ directly.
 
 ## Phase 3 — Payments & Expenses (done)
 
-- Receive Payment: standalone payments on the party page and at
-  `/payments/new`; they reduce the party balance and appear in the
-  Party Ledger. Over-payment is allowed and shows as a credit balance.
+- Receive Payment: standalone payments from the Receive Payment modal
+  on the Parties list and on a party's page; they reduce the party
+  balance and appear in the Party Ledger. Over-payment is allowed and
+  shows as a credit balance.
   Standalone payments can be deleted (with confirmation); a payment
   made on a bill can only go away by deleting the whole bill.
 - Expenses: add by category, history with date-range and category
