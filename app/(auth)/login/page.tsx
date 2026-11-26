@@ -1,0 +1,55 @@
+"use client";
+
+import { useActionState } from "react";
+import { loginAction, type LoginState } from "@/app/actions/auth";
+
+const initialState: LoginState = { ok: false, message: "" };
+
+export default function LoginPage() {
+  const [state, formAction, pending] = useActionState(loginAction, initialState);
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f3f4f6] px-4">
+      <div className="w-full max-w-sm rounded border border-gray-300 bg-white p-6">
+        <h1 className="text-xl font-bold text-black">Login</h1>
+        <p className="mt-1 text-sm text-gray-600">Trading &amp; Stock Management</p>
+
+        {state.message && (
+          <p className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+            {state.message}
+          </p>
+        )}
+
+        <form action={formAction} className="mt-4 flex flex-col gap-3">
+          <label className="flex flex-col gap-1 text-sm font-semibold text-black">
+            Email
+            <input
+              type="email"
+              name="email"
+              required
+              autoComplete="username"
+              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold text-black">
+            Password
+            <input
+              type="password"
+              name="password"
+              required
+              autoComplete="current-password"
+              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={pending}
+            className="mt-1 rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60"
+          >
+            {pending ? "Logging in…" : "Login"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
