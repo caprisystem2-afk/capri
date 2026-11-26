@@ -73,7 +73,7 @@ export default async function PartiesPage({
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search name, phone or city…"
-            className="rounded border border-gray-300 px-3 py-2 text-sm text-black"
+            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black"
           />
           <button
             type="submit"

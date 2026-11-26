@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": "8fe5e3c5-877a-48cc-b10f-df35874308d6",
+    "date": "2026-11-26",
+    "party_id": "112bc816-ba08-46bd-b097-4a721bdf8980",
+    "invoice_id": "a2bf3e92-248d-4520-af38-c6618207f724",
+    "amount": 1000000,
+    "remarks": "Payment on Bill INV-0001",
+    "created_at": "2026-11-26T14:57:14.521Z"
+  }
+]

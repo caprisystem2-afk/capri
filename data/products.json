@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "name": "Item A",
+    "unit": "pcs",
+    "purchase_rate": 12000,
+    "sale_rate": 15000,
+    "opening_stock": 0,
+    "code": "",
+    "low_stock_level": null,
+    "is_active": true,
+    "id": "032df75a-6160-49e7-87e2-72d4dfedcf86",
+    "created_at": "2026-11-26T14:57:09.604Z"
+  }
+]

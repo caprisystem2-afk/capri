@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "name": "Ali Traders",
+    "phone": "",
+    "address": "",
+    "opening_balance": 2000000,
+    "city": "",
+    "notes": "",
+    "is_active": true,
+    "id": "112bc816-ba08-46bd-b097-4a721bdf8980",
+    "created_at": "2026-11-26T14:57:06.792Z"
+  }
+]

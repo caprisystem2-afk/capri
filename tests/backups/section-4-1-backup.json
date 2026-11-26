@@ -1,0 +1,147 @@
+{
+  "format": "trading-stock-backup",
+  "version": 1,
+  "exported_at": "2026-11-26T14:59:03.867Z",
+  "data": {
+    "products": [
+      {
+        "name": "Item A",
+        "unit": "pcs",
+        "purchase_rate": 12000,
+        "sale_rate": 15000,
+        "opening_stock": 0,
+        "code": "",
+        "low_stock_level": null,
+        "is_active": true,
+        "id": "032df75a-6160-49e7-87e2-72d4dfedcf86",
+        "created_at": "2026-11-26T14:57:09.604Z"
+      }
+    ],
+    "stock_movements": [
+      {
+        "date": "2026-11-26",
+        "product_id": "032df75a-6160-49e7-87e2-72d4dfedcf86",
+        "type": "in",
+        "qty_in": 100,
+        "qty_out": 0,
+        "rate": 12000,
+        "ref_type": null,
+        "ref_id": null,
+        "remarks": "",
+        "id": "20b28d17-4626-436f-bde5-d2a8f147ad72",
+        "created_at": "2026-11-26T14:57:10.880Z"
+      },
+      {
+        "id": "c9e6794e-af96-4504-8ccf-8e435712b761",
+        "date": "2026-11-26",
+        "product_id": "032df75a-6160-49e7-87e2-72d4dfedcf86",
+        "type": "sale",
+        "qty_in": 0,
+        "qty_out": 100,
+        "rate": 15000,
+        "ref_type": "invoice",
+        "ref_id": "a2bf3e92-248d-4520-af38-c6618207f724",
+        "remarks": "Sale — Bill INV-0001",
+        "created_at": "2026-11-26T14:57:14.521Z"
+      }
+    ],
+    "parties": [
+      {
+        "name": "Ali Traders",
+        "phone": "",
+        "address": "",
+        "opening_balance": 2000000,
+        "city": "",
+        "notes": "",
+        "is_active": true,
+        "id": "112bc816-ba08-46bd-b097-4a721bdf8980",
+        "created_at": "2026-11-26T14:57:06.792Z"
+      }
+    ],
+    "invoices": [
+      {
+        "id": "a2bf3e92-248d-4520-af38-c6618207f724",
+        "invoice_no": "INV-0001",
+        "date": "2026-11-26",
+        "party_id": "112bc816-ba08-46bd-b097-4a721bdf8980",
+        "bill_total": 1500000,
+        "previous_balance": 2000000,
+        "paid_amount": 1000000,
+        "remaining_balance": 2500000,
+        "created_at": "2026-11-26T14:57:14.521Z"
+      }
+    ],
+    "invoice_items": [
+      {
+        "id": "16f7cb6a-3449-4f0e-b531-29a28b4ca49a",
+        "invoice_id": "a2bf3e92-248d-4520-af38-c6618207f724",
+        "product_id": "032df75a-6160-49e7-87e2-72d4dfedcf86",
+        "qty": 100,
+        "rate": 15000,
+        "line_total": 1500000,
+        "purchase_rate_at_sale": 12000,
+        "created_at": "2026-11-26T14:57:14.521Z"
+      }
+    ],
+    "payments": [
+      {
+        "id": "8fe5e3c5-877a-48cc-b10f-df35874308d6",
+        "date": "2026-11-26",
+        "party_id": "112bc816-ba08-46bd-b097-4a721bdf8980",
+        "invoice_id": "a2bf3e92-248d-4520-af38-c6618207f724",
+        "amount": 1000000,
+        "remarks": "Payment on Bill INV-0001",
+        "created_at": "2026-11-26T14:57:14.521Z"
+      }
+    ],
+    "expense_categories": [
+      {
+        "id": "4c582645-cc63-40ea-944d-b7ecb5e323e6",
+        "name": "Rent",
+        "is_active": true,
+        "created_at": "2026-11-26T14:21:29.227Z"
+      },
+      {
+        "id": "4b81e8b9-e307-4c35-b189-c2d9a28788e4",
+        "name": "Electricity",
+        "is_active": true,
+        "created_at": "2026-11-26T14:21:29.227Z"
+      },
+      {
+        "id": "08417ab8-f9c2-4eeb-8b6d-0585293ed6bc",
+        "name": "Salaries",
+        "is_active": true,
+        "created_at": "2026-11-26T14:21:29.227Z"
+      },
+      {
+        "id": "af2fc074-2743-41d2-a324-5a94858116aa",
+        "name": "Transport",
+        "is_active": true,
+        "created_at": "2026-11-26T14:21:29.227Z"
+      },
+      {
+        "id": "b8235801-46a6-48cb-ba78-e5a216c0f921",
+        "name": "Tea / Misc",
+        "is_active": true,
+        "created_at": "2026-11-26T14:21:29.227Z"
+      }
+    ],
+    "expenses": [
+      {
+        "date": "2026-11-26",
+        "category_id": "af2fc074-2743-41d2-a324-5a94858116aa",
+        "amount": 100000,
+        "description": "",
+        "id": "e1a69487-7cab-40e6-b200-04832a317dec",
+        "created_at": "2026-11-26T14:57:16.814Z"
+      }
+    ],
+    "settings": {
+      "business_name": "My Trading Business",
+      "address": "",
+      "phone": "",
+      "invoice_prefix": "INV",
+      "last_invoice_no": 1
+    }
+  }
+}

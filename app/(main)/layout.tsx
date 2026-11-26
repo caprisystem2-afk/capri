@@ -26,14 +26,18 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const settings = await readSettings();
 
   return (
-    <div className="flex min-h-screen">
+    // Sidebar on the left at desktop widths; stacked as a top bar on
+    // narrow screens, so the 224px sidebar never squeezes the content
+    // column below the width of its fixed-size controls (search input,
+    // file input, paid-amount input) and causes horizontal overflow.
+    <div className="flex min-h-screen flex-col md:flex-row">
       {/* Left sidebar — dark, flat */}
-      <aside className="w-56 shrink-0 bg-[#1f2937] text-white">
+      <aside className="w-full shrink-0 bg-[#1f2937] text-white md:w-56">
         <div className="border-b border-gray-700 px-4 py-4">
           <p className="text-lg font-bold leading-tight">{settings.business_name}</p>
           <p className="text-xs text-gray-400">Trading &amp; Stock</p>
         </div>
-        <nav className="flex flex-col p-2">
+        <nav className="flex flex-row flex-wrap p-2 md:flex-col">
           {NAV.map((item) => (
             <Link
               key={item.href}
