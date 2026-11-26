@@ -183,23 +183,37 @@ export async function todaySummary(dateISO: string): Promise<{
   cogs: number;
   profit: number;
 }> {
+  return rangeSummary(dateISO, dateISO);
+}
+
+/** Same figures as todaySummary, for any inclusive YYYY-MM-DD range. */
+export async function rangeSummary(
+  from: string,
+  to: string,
+): Promise<{
+  sales: number;
+  paymentsReceived: number;
+  expenses: number;
+  cogs: number;
+  profit: number;
+}> {
   const [invoices, items, payments, expenses] = await Promise.all([
     readTable("invoices"),
     readTable("invoice_items"),
     readTable("payments"),
     readTable("expenses"),
   ]);
-  const todayInvoices = invoices.filter((i) => i.date === dateISO);
-  const todayIds = new Set(todayInvoices.map((i) => i.id));
-  const sales = todayInvoices.reduce((sum, i) => sum + i.bill_total, 0);
+  const rangeInvoices = invoices.filter((i) => i.date >= from && i.date <= to);
+  const rangeIds = new Set(rangeInvoices.map((i) => i.id));
+  const sales = rangeInvoices.reduce((sum, i) => sum + i.bill_total, 0);
   const paymentsReceived = payments
-    .filter((p) => p.date === dateISO)
+    .filter((p) => p.date >= from && p.date <= to)
     .reduce((sum, p) => sum + p.amount, 0);
   const expensesTotal = expenses
-    .filter((e) => e.date === dateISO)
+    .filter((e) => e.date >= from && e.date <= to)
     .reduce((sum, e) => sum + e.amount, 0);
   const cogs = items
-    .filter((it) => todayIds.has(it.invoice_id))
+    .filter((it) => rangeIds.has(it.invoice_id))
     .reduce((sum, it) => sum + it.qty * it.purchase_rate_at_sale, 0);
   return {
     sales,
@@ -208,4 +222,110 @@ export async function todaySummary(dateISO: string): Promise<{
     cogs,
     profit: sales - cogs,
   };
+}
+
+// ---- Phase 4: report helpers (Brief section 3, module 06) ----
+
+/**
+ * Validate a YYYY-MM-DD date from a query param; fall back to the
+ * default when it is missing or malformed, never crash.
+ */
+export function parseReportDate(raw: string | undefined, fallback: string): string {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return fallback;
+  const d = new Date(`${raw}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? fallback : raw;
+}
+
+/** First day of the month containing the given YYYY-MM-DD date. */
+export function monthStartISO(dateISO: string): string {
+  return `${dateISO.slice(0, 7)}-01`;
+}
+
+/**
+ * Order a from/to pair so from <= to (a user picking the range
+ * backwards still gets the report they meant).
+ */
+export function orderRange(from: string, to: string): { from: string; to: string } {
+  return from <= to ? { from, to } : { from: to, to: from };
+}
+
+export interface ProfitLoss {
+  /** Sum of invoice bill totals in the range (sales value, not cash). */
+  sales: number;
+  /** Sum over invoice items in range of qty × purchase_rate_at_sale. */
+  cogs: number;
+  gross: number;
+  expenses: number;
+  net: number;
+  /** Cash actually received in the range — informational only, never
+   *  mixed into profit (Brief section 3, module 06). */
+  paymentsReceived: number;
+}
+
+/**
+ * Profit & Loss for a date range (Brief section 4):
+ *   gross = sales − COGS, net = gross − expenses.
+ * COGS comes from purchase_rate_at_sale stored on each invoice item,
+ * so changing a product's purchase rate later never rewrites old
+ * profit (Brief section 6).
+ */
+export async function profitLoss(from: string, to: string): Promise<ProfitLoss> {
+  const s = await rangeSummary(from, to);
+  return {
+    sales: s.sales,
+    cogs: s.cogs,
+    gross: s.sales - s.cogs,
+    expenses: s.expenses,
+    net: s.sales - s.cogs - s.expenses,
+    paymentsReceived: s.paymentsReceived,
+  };
+}
+
+export interface StockReportRow {
+  product: Product;
+  /** Available quantity, derived from stock_movements. */
+  qty: number;
+  /** qty × current purchase rate (paisa). */
+  value: number;
+  /** True when qty is at or below the product's low-stock level. */
+  low: boolean;
+}
+
+/** One row per product (all products, as on /stock), with stock value. */
+export async function stockReportRows(): Promise<StockReportRow[]> {
+  const [products, stockMap] = await Promise.all([
+    readTable("products"),
+    availableStockMap(),
+  ]);
+  return products.map((p) => {
+    const qty = stockMap.get(p.id) ?? 0;
+    return {
+      product: p,
+      qty,
+      value: stockValue(p, qty),
+      low: p.low_stock_level !== null && qty <= p.low_stock_level,
+    };
+  });
+}
+
+export interface OutstandingRow {
+  party: import("./types").Party;
+  /** Sum of bill totals for this party (all time). */
+  totalBills: number;
+  /** Sum of payments received from this party (all time). */
+  paymentsReceived: number;
+  /** opening + bills − payments; negative means the party paid in advance. */
+  balance: number;
+}
+
+/** Outstanding balance for every party, one row each. */
+export async function partyOutstandingRows(): Promise<OutstandingRow[]> {
+  const parties = await readTable("parties");
+  const rows: OutstandingRow[] = [];
+  for (const p of parties) {
+    const { totalBills, paymentsReceived } = await partyTotals(p.id);
+    const balance = await partyBalance(p.id);
+    rows.push({ party: p, totalBills, paymentsReceived, balance });
+  }
+  return rows;
 }
