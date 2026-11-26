@@ -1,0 +1,160 @@
+// Invoice view + print (Brief section 3, module 03). Shows the business
+// header from settings, the items, and the balance block (Previous
+// Balance, New Bill, Total Balance, Received Payment, Remaining Balance).
+// The bill is a snapshot: rates and balances were stored when the bill
+// was saved, so later changes never alter it. Print uses window.print()
+// with the A4 print CSS in app/globals.css (sidebar and top bar hidden).
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { readTable } from "@/lib/store";
+import { formatRs } from "@/lib/money";
+import { deleteInvoiceAction } from "@/app/actions/invoices";
+import { PrintButton, DeleteBillButton } from "./buttons";
+
+export const dynamic = "force-dynamic";
+
+export default async function InvoicePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const [invoices, items, products, parties, settings] = await Promise.all([
+    readTable("invoices"),
+    readTable("invoice_items"),
+    readTable("products"),
+    readTable("parties"),
+    readTable("settings"),
+  ]);
+  const invoice = invoices.find((i) => i.id === id);
+  if (!invoice) notFound();
+  const party = parties.find((p) => p.id === invoice.party_id);
+  const lines = items.filter((it) => it.invoice_id === id);
+  const productName = (pid: string) => {
+    const p = products.find((pr) => pr.id === pid);
+    return p ? `${p.name}${p.code ? ` (${p.code})` : ""}` : "Unknown product";
+  };
+  const productUnit = (pid: string) => products.find((pr) => pr.id === pid)?.unit ?? "";
+
+  const totalBalance = invoice.previous_balance + invoice.bill_total;
+
+  return (
+    <div>
+      <p className="text-sm print:hidden">
+        <Link href="/sales" className="text-[#166534] underline">
+          ← Back to Sales &amp; Billing
+        </Link>
+      </p>
+
+      <div className="mx-auto mt-4 max-w-3xl rounded border border-gray-300 bg-white p-6">
+        {/* Business header */}
+        <div className="border-b-2 border-[#166534] pb-4 text-center">
+          <h1 className="text-2xl font-bold text-black">{settings.business_name}</h1>
+          {settings.address && <p className="mt-1 text-sm text-gray-700">{settings.address}</p>}
+          {settings.phone && <p className="text-sm text-gray-700">Phone: {settings.phone}</p>}
+          <p className="mt-2 text-lg font-bold text-black">SALES INVOICE</p>
+        </div>
+
+        {/* Invoice meta */}
+        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p>
+              <span className="font-semibold text-black">Invoice No.: </span>
+              {invoice.invoice_no}
+            </p>
+            <p>
+              <span className="font-semibold text-black">Date: </span>
+              {invoice.date}
+            </p>
+          </div>
+          <div>
+            <p>
+              <span className="font-semibold text-black">Party: </span>
+              {party?.name ?? "Unknown party"}
+            </p>
+            {party?.phone && (
+              <p>
+                <span className="font-semibold text-black">Phone: </span>
+                {party.phone}
+              </p>
+            )}
+            {party?.address && <p>{party.address}</p>}
+          </div>
+        </div>
+
+        {/* Items */}
+        <table className="mt-5 w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-gray-300 text-left">
+              <th className="py-2 pr-3">#</th>
+              <th className="py-2 pr-3">Product</th>
+              <th className="py-2 pr-3">Qty</th>
+              <th className="py-2 pr-3">Rate</th>
+              <th className="py-2 pr-3 text-right">Line Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line, i) => (
+              <tr key={line.id} className="border-b border-gray-200">
+                <td className="py-2 pr-3">{i + 1}</td>
+                <td className="py-2 pr-3">
+                  {productName(line.product_id)}
+                  {productUnit(line.product_id) ? ` (${productUnit(line.product_id)})` : ""}
+                </td>
+                <td className="py-2 pr-3">{line.qty.toLocaleString("en-US")}</td>
+                <td className="py-2 pr-3">{formatRs(line.rate)}</td>
+                <td className="py-2 pr-3 text-right font-semibold text-black">
+                  {formatRs(line.line_total)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Balance block */}
+        <div className="ml-auto mt-5 w-full max-w-xs text-sm">
+          <div className="flex justify-between border-b border-gray-200 py-1">
+            <span>Previous Balance</span>
+            <span className="font-semibold text-black">{formatRs(invoice.previous_balance)}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-200 py-1">
+            <span>New Bill</span>
+            <span className="font-semibold text-black">{formatRs(invoice.bill_total)}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-200 py-1">
+            <span>Total Balance</span>
+            <span className="font-semibold text-black">{formatRs(totalBalance)}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-200 py-1">
+            <span>Received Payment</span>
+            <span className="font-semibold text-black">{formatRs(invoice.paid_amount)}</span>
+          </div>
+          <div className="flex justify-between border-b border-gray-200 py-1">
+            <span>Remaining Balance</span>
+            <span className="font-semibold text-black">
+              {invoice.remaining_balance < 0
+                ? `Credit ${formatRs(-invoice.remaining_balance)}`
+                : formatRs(invoice.remaining_balance)}
+            </span>
+          </div>
+        </div>
+
+        {/* Signatures */}
+        <div className="mt-10 flex justify-between text-sm text-gray-700">
+          <p>___________________<br />Customer Signature</p>
+          <p>___________________<br />Authorised Signature</p>
+        </div>
+      </div>
+
+      {/* Actions — never printed */}
+      <div className="mx-auto mt-4 flex max-w-3xl flex-wrap gap-3 print:hidden">
+        <PrintButton />
+        <form action={deleteInvoiceAction}>
+          <input type="hidden" name="id" value={invoice.id} />
+          <DeleteBillButton invoiceNo={invoice.invoice_no} />
+        </form>
+      </div>
+    </div>
+  );
+}

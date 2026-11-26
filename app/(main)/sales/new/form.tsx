@@ -1,0 +1,423 @@
+// New Bill form (Brief section 3, module 03). Client component: live
+// totals, per-line stock warnings, quick "add new party". The server
+// action re-validates everything (party, rows, stock, amounts) before
+// writing anything, so this client-side math is display only.
+
+"use client";
+
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createInvoiceAction, type CreateInvoiceState } from "@/app/actions/invoices";
+import { quickAddPartyAction } from "@/app/actions/parties";
+import { formatRs, todayISO } from "@/lib/money";
+import type { Party, Product } from "@/lib/types";
+
+const initialState: CreateInvoiceState = { ok: false, message: "" };
+
+const inputCls = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
+const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
+const btnCls =
+  "rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60";
+const ghostBtnCls =
+  "rounded border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-100 disabled:opacity-60";
+
+interface Row {
+  key: number;
+  productId: string;
+  qty: string;
+  rate: string;
+}
+
+export interface BillFormData {
+  parties: Party[];
+  products: Product[];
+  /** productId -> available qty */
+  stock: Record<string, number>;
+  /** partyId -> current remaining balance (paisa) */
+  balances: Record<string, number>;
+  nextInvoiceNo: string;
+}
+
+export function NewBillForm({ data }: { data: BillFormData }) {
+  const router = useRouter();
+  const [state, formAction, pending] = useActionState(createInvoiceAction, initialState);
+  const [parties, setParties] = useState<Party[]>(data.parties);
+  const [partyFilter, setPartyFilter] = useState("");
+  const [partyId, setPartyId] = useState("");
+  const [rows, setRows] = useState<Row[]>([{ key: 1, productId: "", qty: "", rate: "" }]);
+  const [paid, setPaid] = useState("0");
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickName, setQuickName] = useState("");
+  const [quickPhone, setQuickPhone] = useState("");
+  const [quickOpening, setQuickOpening] = useState("0");
+  const [quickMsg, setQuickMsg] = useState("");
+  const [quickPending, setQuickPending] = useState(false);
+  const keyRef = useRef(2);
+
+  // After a successful save, go to the bill (Save & Print) or back to
+  // the list with a confirmation (Save).
+  useEffect(() => {
+    if (!state.ok || !state.invoiceId) return;
+    if (state.intent === "print") {
+      router.push(`/sales/${state.invoiceId}`);
+    } else {
+      router.push(`/sales?saved=${state.invoiceId}`);
+    }
+  }, [state, router]);
+
+  const filteredParties = useMemo(() => {
+    const q = partyFilter.trim().toLowerCase();
+    if (!q) return parties;
+    return parties.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.phone.toLowerCase().includes(q) ||
+        p.city.toLowerCase().includes(q),
+    );
+  }, [parties, partyFilter]);
+
+  const productById = useMemo(() => {
+    const m = new Map<string, Product>();
+    for (const p of data.products) m.set(p.id, p);
+    return m;
+  }, [data.products]);
+
+  const lineTotals = rows.map((r) => {
+    const qty = Number(r.qty);
+    const rate = Number(r.rate);
+    if (!Number.isFinite(qty) || !Number.isFinite(rate) || qty <= 0 || rate < 0) return 0;
+    return Math.round(qty * rate * 100); // paisa
+  });
+  const newBill = lineTotals.reduce((s, v) => s + v, 0);
+  const previousBalance = partyId ? (data.balances[partyId] ?? 0) : 0;
+  const totalBalance = previousBalance + newBill;
+  const paidPaisa = Math.round((Number(paid) || 0) * 100);
+  const remaining = totalBalance - paidPaisa;
+
+  const stockWarnings = rows.map((r) => {
+    if (!r.productId) return "";
+    const qty = Number(r.qty);
+    if (!Number.isFinite(qty) || qty <= 0) return "";
+    const available = data.stock[r.productId] ?? 0;
+    if (qty > available) {
+      const p = productById.get(r.productId);
+      return `Only ${available} ${p?.unit ?? ""} available`;
+    }
+    return "";
+  });
+  const hasStockError = stockWarnings.some((w) => w !== "");
+
+  function setRow(key: number, patch: Partial<Row>) {
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  }
+
+  function pickProduct(key: number, productId: string) {
+    const p = productById.get(productId);
+    setRow(key, {
+      productId,
+      // Rate defaults to the product's sale rate; the user can edit it.
+      rate: p ? String(p.sale_rate / 100) : "",
+    });
+  }
+
+  async function handleQuickAdd() {
+    setQuickMsg("");
+    setQuickPending(true);
+    const fd = new FormData();
+    fd.append("name", quickName);
+    fd.append("phone", quickPhone);
+    fd.append("opening_balance", quickOpening);
+    const res = await quickAddPartyAction(fd);
+    setQuickPending(false);
+    if (!res.ok || !res.partyId) {
+      setQuickMsg(res.message);
+      return;
+    }
+    const opening = Math.round((Number(quickOpening) || 0) * 100);
+    setParties((ps) => [
+      ...ps,
+      {
+        id: res.partyId!,
+        name: quickName.trim(),
+        phone: quickPhone.trim(),
+        address: "",
+        opening_balance: opening,
+        city: "",
+        notes: "",
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    setPartyId(res.partyId);
+    setQuickName("");
+    setQuickPhone("");
+    setQuickOpening("0");
+    setShowQuickAdd(false);
+    setQuickMsg(res.message);
+  }
+
+  const itemsJson = JSON.stringify(
+    rows
+      .filter((r) => r.productId !== "")
+      .map((r) => ({ product_id: r.productId, qty: r.qty, rate: r.rate })),
+  );
+
+  return (
+    <form action={formAction} className="mt-4">
+      <input type="hidden" name="party_id" value={partyId} />
+      <input type="hidden" name="items_json" value={itemsJson} />
+
+      {/* Header: invoice no., date, party */}
+      <section className="rounded border border-gray-300 bg-white p-5">
+        <h2 className="text-lg font-bold text-black">New Bill</h2>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className={labelCls}>
+            Invoice No. (auto)
+            <input value={data.nextInvoiceNo} readOnly className={`${inputCls} bg-gray-100`} />
+          </label>
+          <label className={labelCls}>
+            Date *
+            <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
+          </label>
+          <div className="flex flex-col gap-1 text-sm font-semibold text-black">
+            Party *
+            <input
+              type="search"
+              value={partyFilter}
+              onChange={(e) => setPartyFilter(e.target.value)}
+              placeholder="Search party…"
+              className={inputCls}
+            />
+            <select
+              value={partyId}
+              onChange={(e) => setPartyId(e.target.value)}
+              required
+              className={inputCls}
+            >
+              <option value="" disabled>
+                Select party
+              </option>
+              {filteredParties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.phone ? ` — ${p.phone}` : ""}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowQuickAdd((v) => !v)}
+              className="self-start text-xs font-semibold text-[#166534] underline"
+            >
+              {showQuickAdd ? "Hide add party" : "+ Add new party"}
+            </button>
+          </div>
+        </div>
+
+        {showQuickAdd && (
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className={labelCls}>
+              Party Name *
+              <input value={quickName} onChange={(e) => setQuickName(e.target.value)} className={inputCls} placeholder="e.g. Ali Traders" />
+            </label>
+            <label className={labelCls}>
+              Phone
+              <input value={quickPhone} onChange={(e) => setQuickPhone(e.target.value)} className={inputCls} />
+            </label>
+            <label className={labelCls}>
+              Opening Balance (Rs.)
+              <input
+                value={quickOpening}
+                onChange={(e) => setQuickOpening(e.target.value)}
+                type="number"
+                min="0"
+                step="0.01"
+                className={inputCls}
+              />
+            </label>
+            <div className="flex items-end">
+              <button type="button" onClick={handleQuickAdd} disabled={quickPending} className={btnCls}>
+                {quickPending ? "Adding…" : "Add Party"}
+              </button>
+            </div>
+          </div>
+        )}
+        {quickMsg && <p className="mt-2 text-sm text-gray-700">{quickMsg}</p>}
+      </section>
+
+      {/* Items grid */}
+      <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+        <h2 className="text-lg font-bold text-black">Items</h2>
+        <div className="mt-3 flex flex-col gap-3">
+          {rows.map((row, i) => {
+            const p = productById.get(row.productId);
+            const available = row.productId ? (data.stock[row.productId] ?? 0) : null;
+            return (
+              <div key={row.key} className="grid grid-cols-1 gap-2 rounded border border-gray-200 p-3 sm:grid-cols-12 sm:items-end">
+                <label className={`${labelCls} sm:col-span-4`}>
+                  Product *
+                  <select
+                    value={row.productId}
+                    onChange={(e) => pickProduct(row.key, e.target.value)}
+                    required
+                    className={inputCls}
+                  >
+                    <option value="" disabled>
+                      Select product
+                    </option>
+                    {data.products.map((prod) => (
+                      <option key={prod.id} value={prod.id}>
+                        {prod.name}
+                        {prod.code ? ` (${prod.code})` : ""} — {prod.unit}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="sm:col-span-2">
+                  <p className="text-sm font-semibold text-black">Available</p>
+                  <p className="mt-2 text-sm">
+                    {available === null ? "—" : `${available.toLocaleString("en-US")} ${p?.unit ?? ""}`}
+                  </p>
+                </div>
+                <label className={`${labelCls} sm:col-span-2`}>
+                  Quantity *
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    value={row.qty}
+                    onChange={(e) => setRow(row.key, { qty: e.target.value })}
+                    className={inputCls}
+                    placeholder="0"
+                  />
+                </label>
+                <label className={`${labelCls} sm:col-span-2`}>
+                  Rate (Rs.) *
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={row.rate}
+                    onChange={(e) => setRow(row.key, { rate: e.target.value })}
+                    className={inputCls}
+                    placeholder="0"
+                  />
+                </label>
+                <div className="sm:col-span-1">
+                  <p className="text-sm font-semibold text-black">Line Total</p>
+                  <p className="mt-2 text-sm font-semibold text-black">{formatRs(lineTotals[i])}</p>
+                </div>
+                <div className="sm:col-span-1">
+                  <button
+                    type="button"
+                    onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}
+                    disabled={rows.length === 1}
+                    className="rounded border border-red-300 bg-white px-2 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-40"
+                  >
+                    Remove
+                  </button>
+                </div>
+                {stockWarnings[i] && (
+                  <p className="text-sm font-semibold text-red-700 sm:col-span-12">
+                    {stockWarnings[i]} — reduce the quantity to save this bill.
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const key = keyRef.current++;
+            setRows((rs) => [...rs, { key, productId: "", qty: "", rate: "" }]);
+          }}
+          className="mt-3 rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-100"
+        >
+          + Add Row
+        </button>
+      </section>
+
+      {/* Totals */}
+      <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+        <h2 className="text-lg font-bold text-black">Totals</h2>
+        <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+          <div className="flex justify-between border-b border-gray-100 py-1">
+            <dt>New Bill</dt>
+            <dd className="font-semibold text-black">{formatRs(newBill)}</dd>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 py-1">
+            <dt>Previous Balance</dt>
+            <dd className="font-semibold text-black">{formatRs(previousBalance)}</dd>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 py-1">
+            <dt>Total Balance</dt>
+            <dd className="font-semibold text-black">{formatRs(totalBalance)}</dd>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 py-1">
+            <dt>
+              <label htmlFor="paid_amount" className="font-semibold">
+                Paid Amount (Rs.)
+              </label>
+            </dt>
+            <dd>
+              <input
+                id="paid_amount"
+                name="paid_amount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={paid}
+                onChange={(e) => setPaid(e.target.value)}
+                className={`${inputCls} w-32 text-right`}
+              />
+            </dd>
+          </div>
+          <div className="flex justify-between border-b border-gray-100 py-1">
+            <dt>Remaining Balance</dt>
+            <dd className="font-semibold text-black">
+              {remaining < 0 ? `Credit ${formatRs(-remaining)}` : formatRs(remaining)}
+            </dd>
+          </div>
+        </dl>
+        {remaining < 0 && (
+          <p className="mt-2 text-sm text-gray-700">
+            Paid is more than the total balance — the extra {formatRs(-remaining)} is kept as a
+            credit balance for this party.
+          </p>
+        )}
+      </section>
+
+      {/* Actions */}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button type="submit" name="intent" value="save" disabled={pending || hasStockError} className={btnCls}>
+          {pending ? "Saving…" : "Save"}
+        </button>
+        <button type="submit" name="intent" value="print" disabled={pending || hasStockError} className={btnCls}>
+          {pending ? "Saving…" : "Save & Print"}
+        </button>
+        <button type="button" onClick={() => router.push("/sales")} className={ghostBtnCls}>
+          Cancel
+        </button>
+      </div>
+      {hasStockError && (
+        <p className="mt-3 text-sm font-semibold text-red-700">
+          Fix the quantities above — a bill cannot sell more than the available stock.
+        </p>
+      )}
+      {state.message && (
+        <p
+          className={`mt-3 rounded border px-3 py-2 text-sm ${
+            state.ok
+              ? "border-green-300 bg-green-50 text-green-900"
+              : "border-red-300 bg-red-50 text-red-800"
+          }`}
+        >
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}

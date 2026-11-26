@@ -8,3 +8,22 @@ body {
   color: #111827;
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* A4 bill printing (Brief section 3, module 03): hide the sidebar,
+   top bar and on-screen buttons; the bill prints on a clean white page. */
+@media print {
+  aside,
+  header {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+  main {
+    padding: 0 !important;
+  }
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}

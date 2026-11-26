@@ -10,6 +10,7 @@
 
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { newId, readTable, writeSettings, writeTable } from "@/lib/store";
 import { formatRs, parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
@@ -80,8 +81,8 @@ export async function createInvoiceAction(
   const items: { productId: string; qty: number; rate: number }[] = [];
   for (const [i, raw] of rawItems.entries()) {
     const productId = String(raw.product_id ?? "");
-    const qty = parseQtyInput(raw.qty);
-    const rate = parseAmountInput(raw.rate);
+    const qty = parseQtyInput(raw.qty as string | number | null | undefined);
+    const rate = parseAmountInput(raw.rate as string | number | null | undefined);
     if (!productId) return fail(`Row ${i + 1}: select a product.`);
     const product = products.find((p) => p.id === productId && p.is_active);
     if (!product) return fail(`Row ${i + 1}: product not found or deactivated.`);
@@ -216,10 +217,10 @@ export async function createInvoiceAction(
  * remembered in settings (last_invoice_no), so deleting the latest bill
  * does not free its number.
  */
-export async function deleteInvoiceAction(formData: FormData): Promise<ActionState> {
+export async function deleteInvoiceAction(formData: FormData): Promise<void> {
   await requireAuth();
   const id = String(formData.get("id") ?? "");
-  if (!id) return { ok: false, message: "Missing bill." };
+  if (!id) redirect("/sales");
 
   const [invoices, items, movements, payments] = await Promise.all([
     readTable("invoices"),
@@ -228,7 +229,7 @@ export async function deleteInvoiceAction(formData: FormData): Promise<ActionSta
     readTable("payments"),
   ]);
   const invoice = invoices.find((i) => i.id === id);
-  if (!invoice) return { ok: false, message: "Bill not found." };
+  if (!invoice) redirect("/sales");
 
   await writeTable(
     "stock_movements",
@@ -247,12 +248,9 @@ export async function deleteInvoiceAction(formData: FormData): Promise<ActionSta
     invoices.filter((i) => i.id !== id),
   );
 
-  revalidatePath("/sales");
-  revalidatePath(`/parties/${invoice.party_id}`);
-  revalidatePath("/stock");
-  revalidatePath("/");
-  return {
-    ok: true,
-    message: `Bill ${invoice.invoice_no} deleted. Stock was returned and the linked payment was removed.`,
-  };
+  redirect(
+    `/sales?msg=${encodeURIComponent(
+      `Bill ${invoice.invoice_no} deleted. Stock was returned and the linked payment was removed.`,
+    )}`,
+  );
 }
