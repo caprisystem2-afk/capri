@@ -10,6 +10,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
+
+// Test login comes from env, never hardcoded (Supabase Auth owner account).
+const TEST_EMAIL = process.env.CAPRI_TEST_EMAIL;
+const TEST_PASSWORD = process.env.CAPRI_TEST_PASSWORD;
+if (!TEST_EMAIL || !TEST_PASSWORD) {
+  console.error("Set CAPRI_TEST_EMAIL and CAPRI_TEST_PASSWORD to run this test.");
+  process.exit(1);
+}
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const STATE_FILE = "/tmp/capri-phase5/replay-state.json";
 
@@ -33,13 +41,13 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.on("pageerror", (e) => console.log("PAGE ERROR:", String(e)));
 
 try {
-  // --- Login as the demo admin ---
+  // --- Login as the owner ---
   await page.goto(BASE + "/login", { waitUntil: "networkidle" });
-  await page.fill('input[name="email"]', "admin@demo.local");
-  await page.fill('input[name="password"]', "demo1234");
+  await page.fill('input[name="email"]', TEST_EMAIL);
+  await page.fill('input[name="password"]', TEST_PASSWORD);
   await page.click('button[type="submit"]');
   await page.waitForURL(BASE + "/", { timeout: 15000 });
-  check("Login as demo admin lands on dashboard", page.url() === BASE + "/");
+  check("Login as owner lands on dashboard", page.url() === BASE + "/");
 
   // --- Pre-test backup through the app itself (used for cleanup) ---
   const backup = await page.request.get(BASE + "/api/backup");

@@ -9,6 +9,14 @@ import { chromium } from "playwright";
 import fs from "node:fs";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
+
+// Test login comes from env, never hardcoded (Supabase Auth owner account).
+const TEST_EMAIL = process.env.CAPRI_TEST_EMAIL;
+const TEST_PASSWORD = process.env.CAPRI_TEST_PASSWORD;
+if (!TEST_EMAIL || !TEST_PASSWORD) {
+  console.error("Set CAPRI_TEST_EMAIL and CAPRI_TEST_PASSWORD to run this test.");
+  process.exit(1);
+}
 const state = JSON.parse(fs.readFileSync("/tmp/capri-phase5/replay-state.json", "utf8"));
 const today = new Date().toISOString().slice(0, 10);
 
@@ -25,8 +33,8 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 try {
   await page.goto(BASE + "/login", { waitUntil: "networkidle" });
-  await page.fill('input[name="email"]', "admin@demo.local");
-  await page.fill('input[name="password"]', "demo1234");
+  await page.fill('input[name="email"]', TEST_EMAIL);
+  await page.fill('input[name="password"]', TEST_PASSWORD);
   await page.click('button[type="submit"]');
   await page.waitForURL(BASE + "/", { timeout: 15000 });
 

@@ -6,11 +6,48 @@ Six modules: Dashboard, Stock, Sales & Billing, Parties, Expenses, Reports.
 ## Phase 1 — Foundation (done)
 
 - Project setup (Next.js 16 App Router + TypeScript + Tailwind CSS)
-- Local JSON file store under `data/` — no database, no Supabase
-- Single-admin login, httpOnly cookie session (24h)
+- Supabase (Postgres) database — all data lives in Supabase tables,
+  read through typed helpers in `lib/db.ts`
+- Single-owner login through Supabase Auth (see Setup below)
 - Dashboard with live cards
 - Stock module: Add Product, Stock In, Available Stock, Stock History,
   Stock Adjustment, edit / deactivate products
+
+## Setup (Supabase) — do once
+
+1. Create a Supabase project at https://supabase.com (or use an
+   existing one).
+2. In the Supabase dashboard, open the SQL Editor and run the whole
+   file `~/workspace/your_files/capri-supabase-setup.sql`. It creates
+   the tables, the `process_bill` / `reverse_bill` functions, the RLS
+   org-isolation policies and the seed data (one organization, the
+   settings row, and the five expense categories). It is safe to
+   re-run.
+3. Create the owner login in the Supabase dashboard:
+   Authentication -> Users -> Add user, with an email and a password.
+4. Link that login to the organization. In the SQL Editor, run:
+
+```sql
+INSERT INTO public.profiles (id, organization_id, full_name, email, role)
+VALUES ('<USER UID>', '00000000-0000-0000-0000-000000000001', 'Owner', '<EMAIL>', 'owner')
+ON CONFLICT (id) DO UPDATE SET organization_id = excluded.organization_id, role = 'owner';
+```
+
+   Paste the User UID from Authentication -> Users, and the same email
+   used in step 3.
+5. Set three environment variables — in `.env.local` for local runs,
+   in the Vercel project settings on deploy (copy `.env.example` to
+   `.env.local` and fill in the values):
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+```
+
+   The app code reads only the first two; the service-role key is
+   used by the setup file's grants and for admin tasks. Never put
+   real values in the repo and never commit `.env.local`.
 
 ## Run it
 
@@ -21,34 +58,35 @@ npm run dev
 
 Open http://localhost:3000 — you will be sent to `/login`.
 
-## Login (demo admin)
+## Login
 
-- Email: `admin@demo.local`
-- Password: `demo1234`
-
-Change them with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment
-variables. This demo login is for local use only — set a real password
-before putting the app on a shared server.
+Sign in with the owner login created in step 3 of the Setup above
+(Supabase Auth). There is no demo login and no admin password in the
+code or in environment variables — the Supabase Auth owner account is
+the only admin.
 
 ## Money
 
-Money is stored as **integer paisa** in every JSON file (Rs. 150 = 15000),
+Money is stored as **integer paisa** in the database (Rs. 150 = 15000),
 so there are no floating-point rounding errors. Display uses `Rs.` with
 thousand separators (`lib/money.ts` → `formatRs`).
 
-## Data files (`data/`)
+## Data (Supabase tables)
 
-| File | Contents |
+| Table | Contents |
 | --- | --- |
-| `products.json` | Products: name, unit, purchase/sale rate (paisa), opening stock, code, low-stock level, is_active |
-| `stock_movements.json` | Every stock change: opening / in / sale / adjustment, qty in/out, rate, reference |
-| `parties.json` | Parties (Phase 2) |
-| `invoices.json` / `invoice_items.json` | Bills and bill lines (Phase 2) |
-| `payments.json` | Payments received (Phase 2/3) |
-| `expense_categories.json` | Seeded: Rent, Electricity, Salaries, Transport, Tea / Misc |
-| `expenses.json` | Daily expenses (Phase 3) |
-| `settings.json` | Business name, address, phone, invoice prefix |
-| `sessions.json` | Login sessions — never committed (git-ignored) |
+| `products` | Products: name, unit, purchase/sale rate (paisa), opening stock, code, low-stock level, is_active |
+| `stock_movements` | Every stock change: opening / in / sale / adjustment, qty in/out, rate, reference |
+| `parties` | Parties (Phase 2) |
+| `invoices` / `invoice_items` | Bills and bill lines (Phase 2) |
+| `payments` | Payments received (Phase 2/3) |
+| `expense_categories` | Seeded: Rent, Electricity, Salaries, Transport, Tea / Misc |
+| `expenses` | Daily expenses (Phase 3) |
+| `settings` | One row per organization: business name, address, phone, invoice prefix, `last_invoice_no` |
+
+Every row also carries `organization_id` (RLS scopes all reads and
+writes to the signed-in owner's organization) and `created_at`.
+Sign-in sessions live in Supabase Auth, not in a data table.
 
 Available stock is always derived: opening + stock in − sold ± adjustments,
 read from `stock_movements`. Nothing writes over the available quantity
@@ -80,8 +118,7 @@ directly.
   JSON file with all nine data tables, the format version and the
   export date; Restore validates the whole file first and only then
   replaces all data, including `last_invoice_no`, so bill numbers are
-  never reused. There is no automatic daily backup in this local-first
-  build.
+  never reused. There is no automatic daily backup.
 
 ## Phase 4 — Dashboard & Reports (done)
 
@@ -152,22 +189,35 @@ directly.
   (asks for confirmation first). The whole file is validated before
   anything is written, so a bad file changes nothing. Restoring
   replaces ALL data, including `last_invoice_no`, so bill numbers are
-  never reused. Sessions are not part of a backup — restoring never
-  logs you out. There is no automatic daily backup: download one
+  never reused. Supabase sessions are not part of a backup — restoring
+  never logs you out. There is no automatic daily backup: download one
   whenever the data matters (e.g. at the end of each working day) and
   keep the file somewhere safe, not only on this machine.
 
+## Known limitations
+
+- The local JSON store is gone — all data lives in Supabase
+  (Postgres); there is no local copy of the data on the app machine.
+- Bill atomicity is fixed: a whole bill (invoice + items + stock
+  movements + payment) is written by the `process_bill` Postgres
+  function in one transaction, so a crash mid-bill cannot leave a
+  half-saved bill. Deleting a bill is likewise one transaction
+  (`reverse_bill`).
+- Single admin is now the Supabase Auth owner account (see Setup
+  above) — no demo login, no admin password in code or env vars.
+- Backup is manual only: there is no automatic daily backup, so
+  download one whenever the data matters.
+
 ## Still pending (not built)
 
-- No git repo / remote yet — create one and push when the owner says so.
+- Git repos exist now (private `muhammad-araf/trading-stock-software`
+  + public `caprisystem2-afk/capri`, both at `6a7bc40`); the migration
+  commits are local until the owner says push.
 - No deployment — the app runs locally (`npm run dev` / `npm start`);
-  pick a host (e.g. Vercel) when the owner says so. Remember the data
-  lives in `data/` JSON files on that machine: back them up before any
-  move, and set `ADMIN_EMAIL` / `ADMIN_PASSWORD` to real values before
-  putting the app on a shared server.
-- No Supabase / database migration — the JSON store is the whole
-  database by design (local-first, single admin). A migration is a
-  separate decision, not a missing fix.
+  pick a host (e.g. Vercel) when the owner says so. The data lives in
+  Supabase, so a move only needs the same three env vars pointed at
+  the same project; keep the service-role key out of the repo and out
+  of the browser.
 
 ## Later phases
 

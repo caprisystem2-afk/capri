@@ -1,5 +1,11 @@
 # Handover — Simple Trading & Stock Management Software
 
+> Migration note (2026-11-26): this app now runs on Supabase (cloud) —
+> see README, "Setup (Supabase)". The notes below describe the
+> original local-JSON build (Phase 5); the §4.1/§9 evidence was
+> produced against that build, and the demo login mentioned below no
+> longer exists.
+
 Built from the Tricky Tech Developer Brief v1.0 (2026-11-19). Six modules,
 web app, single admin, local-first: the whole database is JSON files under
 `data/`. No database server, no Supabase, no tax/discount (out of scope
@@ -26,8 +32,8 @@ npm install
 npm run dev        # http://localhost:3000 (or: npm run build && npm start)
 ```
 
-Demo login (change before any shared use): `admin@demo.local` / `demo1234`,
-or set `ADMIN_EMAIL` / `ADMIN_PASSWORD`. The app starts empty: default
+Login is the Supabase Auth owner account (see README — Setup
+(Supabase)). The app starts empty: default
 settings + the five seeded expense categories, no parties, products, bills,
 payments or expenses.
 
@@ -110,9 +116,8 @@ and log out all test sessions (`node tests/logout-all-sessions.mjs`).
   running the app. It is not a database server: no multi-user access, no
   remote access, and moving the app means moving (and backing up) those
   files. A Supabase/database migration is a separate decision, not a fix.
-- **Single admin.** One login for the whole app; there are no roles or
-  per-user permissions. The demo password must be changed (env vars
-  `ADMIN_EMAIL` / `ADMIN_PASSWORD`) before any shared use.
+- **Single admin.** One login for the whole app (the Supabase Auth
+  owner account); there are no roles or per-user permissions.
 - **No automatic daily backup.** Backups are manual only (see above).
 - **Bill writes are atomic per file, not across files.** A bill is
   validated fully before anything is written, and each table file is
