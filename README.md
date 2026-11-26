@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Simple Trading & Stock Management Software
 
-## Getting Started
+Web app built from the Tricky Tech Developer Brief v1.0 (2026-11-19).
+Six modules: Dashboard, Stock, Sales & Billing, Parties, Expenses, Reports.
 
-First, run the development server:
+## Phase 1 — Foundation (done)
+
+- Project setup (Next.js 16 App Router + TypeScript + Tailwind CSS)
+- Local JSON file store under `data/` — no database, no Supabase
+- Single-admin login, httpOnly cookie session (24h)
+- Dashboard with live cards
+- Stock module: Add Product, Stock In, Available Stock, Stock History,
+  Stock Adjustment, edit / deactivate products
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 — you will be sent to `/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Login (demo admin)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Email: `admin@demo.local`
+- Password: `demo1234`
 
-## Learn More
+Change them with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` environment
+variables. This demo login is for local use only — set a real password
+before putting the app on a shared server.
 
-To learn more about Next.js, take a look at the following resources:
+## Money
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Money is stored as **integer paisa** in every JSON file (Rs. 150 = 15000),
+so there are no floating-point rounding errors. Display uses `Rs.` with
+thousand separators (`lib/money.ts` → `formatRs`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Data files (`data/`)
 
-## Deploy on Vercel
+| File | Contents |
+| --- | --- |
+| `products.json` | Products: name, unit, purchase/sale rate (paisa), opening stock, code, low-stock level, is_active |
+| `stock_movements.json` | Every stock change: opening / in / sale / adjustment, qty in/out, rate, reference |
+| `parties.json` | Parties (Phase 2) |
+| `invoices.json` / `invoice_items.json` | Bills and bill lines (Phase 2) |
+| `payments.json` | Payments received (Phase 2/3) |
+| `expense_categories.json` | Seeded: Rent, Electricity, Salaries, Transport, Tea / Misc |
+| `expenses.json` | Daily expenses (Phase 3) |
+| `settings.json` | Business name, address, phone, invoice prefix |
+| `sessions.json` | Login sessions — never committed (git-ignored) |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Available stock is always derived: opening + stock in − sold ± adjustments,
+read from `stock_movements`. Nothing writes over the available quantity
+directly.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Formulas (Brief §4)
+
+- Line total = quantity × rate
+- Party balance = opening balance + total bills − total payments
+- Available stock = opening stock + Stock In − sold quantity (± adjustments)
+- Stock value = available quantity × purchase rate
+- COGS = sold quantity × purchase rate at sale
+- Gross profit = sales − COGS; net profit = gross profit − expenses
+
+## Later phases
+
+- Phase 2: Parties & Billing (party management, invoices, automatic stock
+  deduction, print bill)
+- Phase 3: Payments & Expenses (party ledger, receive payment, expense entry)
+- Phase 4: Dashboard & Reports (six reports, Profit & Loss)
+- Phase 5: Testing & Handover (worked §4.1 scenario, backup/restore, user guide)
