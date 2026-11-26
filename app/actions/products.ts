@@ -6,7 +6,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { appendRow, readTable, updateRow } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { getOrganizationId } from "@/lib/db";
 import { parseAmountInput, parseQtyInput } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
 import { todayISO } from "@/lib/money";
@@ -15,6 +16,8 @@ export type ActionState = { ok: boolean; message: string };
 
 const fail = (message: string): ActionState => ({ ok: false, message });
 const done = (message: string): ActionState => ({ ok: true, message });
+
+const NO_ORG = "No organization linked to this account. Link your login in Supabase first.";
 
 export async function addProductAction(
   _prev: ActionState,
@@ -39,20 +42,31 @@ export async function addProductAction(
     return fail("Low-stock level must be a valid quantity (0 or more).");
   }
 
-  const product = await appendRow("products", {
-    name,
-    unit,
-    purchase_rate: purchaseRate,
-    sale_rate: saleRate,
-    opening_stock: openingStock,
-    code,
-    low_stock_level: lowStock,
-    is_active: true,
-  });
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { data: product, error } = await supabase
+    .from("products")
+    .insert({
+      organization_id: orgId,
+      name,
+      unit,
+      purchase_rate: purchaseRate,
+      sale_rate: saleRate,
+      opening_stock: openingStock,
+      code,
+      low_stock_level: lowStock,
+      is_active: true,
+    })
+    .select()
+    .single();
+  if (error || !product) return fail(error?.message ?? "Product could not be saved.");
 
   // Opening stock enters history as an "opening" movement.
   if (openingStock > 0) {
-    await appendRow("stock_movements", {
+    const { error: movementError } = await supabase.from("stock_movements").insert({
+      organization_id: orgId,
       date: todayISO(),
       product_id: product.id,
       type: "opening",
@@ -63,6 +77,7 @@ export async function addProductAction(
       ref_id: null,
       remarks: "Opening stock",
     });
+    if (movementError) return fail(movementError.message);
   }
 
   revalidatePath("/stock");
@@ -92,16 +107,26 @@ export async function updateProductAction(
     return fail("Low-stock level must be a valid quantity (0 or more).");
   }
 
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
   // Changing a rate never changes old invoices: invoices store the rate
   // used at the time of sale (Brief section 6).
-  const updated = await updateRow("products", id, {
-    name,
-    unit,
-    purchase_rate: purchaseRate,
-    sale_rate: saleRate,
-    low_stock_level: lowStock,
-  });
-  if (!updated) return fail("Product not found.");
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("products")
+    .update({
+      name,
+      unit,
+      purchase_rate: purchaseRate,
+      sale_rate: saleRate,
+      low_stock_level: lowStock,
+    })
+    .eq("id", id)
+    .eq("organization_id", orgId)
+    .select()
+    .single();
+  if (error || !updated) return fail("Product not found.");
 
   revalidatePath("/stock");
   revalidatePath("/");
@@ -112,8 +137,15 @@ export async function deactivateProductAction(formData: FormData): Promise<void>
   await requireAuth();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  const orgId = await getOrganizationId();
+  if (!orgId) return;
   // Deactivate, never delete: history and old bills still reference it.
-  await updateRow("products", id, { is_active: false });
+  const supabase = await createClient();
+  await supabase
+    .from("products")
+    .update({ is_active: false })
+    .eq("id", id)
+    .eq("organization_id", orgId);
   revalidatePath("/stock");
   revalidatePath("/");
 }
@@ -122,7 +154,14 @@ export async function reactivateProductAction(formData: FormData): Promise<void>
   await requireAuth();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await updateRow("products", id, { is_active: true });
+  const orgId = await getOrganizationId();
+  if (!orgId) return;
+  const supabase = await createClient();
+  await supabase
+    .from("products")
+    .update({ is_active: true })
+    .eq("id", id)
+    .eq("organization_id", orgId);
   revalidatePath("/stock");
   revalidatePath("/");
 }

@@ -6,7 +6,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { appendRow, readTable } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { getOrganizationId, getProducts } from "@/lib/db";
 import { parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
 import { availableStock } from "@/lib/calc";
 import { requireAuth } from "@/lib/auth";
@@ -14,6 +15,8 @@ import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
 const done = (message: string): ActionState => ({ ok: true, message });
+
+const NO_ORG = "No organization linked to this account. Link your login in Supabase first.";
 
 function validDate(raw: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
@@ -31,7 +34,7 @@ export async function stockInAction(
   const remarks = String(formData.get("remarks") ?? "").trim();
 
   if (!productId) return fail("Select a product.");
-  const products = await readTable("products");
+  const products = await getProducts();
   const product = products.find((p) => p.id === productId && p.is_active);
   if (!product) return fail("Product not found or deactivated.");
   if (qty === null || qty <= 0) return fail("Quantity must be more than 0.");
@@ -39,7 +42,12 @@ export async function stockInAction(
   const rate = rateRaw === "" ? product.purchase_rate : parseAmountInput(rateRaw);
   if (rate === null) return fail("Purchase rate must be a valid amount (0 or more).");
 
-  await appendRow("stock_movements", {
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("stock_movements").insert({
+    organization_id: orgId,
     date,
     product_id: productId,
     type: "in",
@@ -50,6 +58,7 @@ export async function stockInAction(
     ref_id: null,
     remarks,
   });
+  if (error) return fail(error.message);
 
   revalidatePath("/stock");
   revalidatePath("/");
@@ -67,7 +76,7 @@ export async function adjustStockAction(
   const reason = String(formData.get("reason") ?? "").trim();
 
   if (!productId) return fail("Select a product.");
-  const products = await readTable("products");
+  const products = await getProducts();
   const product = products.find((p) => p.id === productId && p.is_active);
   if (!product) return fail("Product not found or deactivated.");
   // Adjustment is signed: +10 adds stock, -5 removes stock.
@@ -85,7 +94,12 @@ export async function adjustStockAction(
     );
   }
 
-  await appendRow("stock_movements", {
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("stock_movements").insert({
+    organization_id: orgId,
     date,
     product_id: productId,
     type: "adjustment",
@@ -96,6 +110,7 @@ export async function adjustStockAction(
     ref_id: null,
     remarks: reason,
   });
+  if (error) return fail(error.message);
 
   revalidatePath("/stock");
   revalidatePath("/");
