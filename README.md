@@ -83,7 +83,26 @@ directly.
   never reused. There is no automatic daily backup in this local-first
   build.
 
+## Phase 4 — Dashboard & Reports (done)
+
+- Reports hub at `/reports` with six read-only reports, each with
+  filters in the URL (shareable/bookmarkable) and a Print button
+  (A4, sidebar/top bar/forms/buttons hidden when printing):
+  Daily Sales, Stock Report (low-stock highlight, same rule as
+  /stock), Party Outstanding ("Only parties with balance > 0",
+  on by default; advance payments shown as "Credit Rs. X"),
+  Payment History, Daily Expenses, Profit & Loss.
+- Profit & Loss: sales − COGS = gross, gross − expenses = net.
+  COGS is sold qty × `purchase_rate_at_sale` stored on each invoice
+  item, so later rate changes never rewrite old profit. Profit is
+  on sales value, not cash received — payments received are shown
+  as an informational line only.
+- Dashboard: month-to-date Business Summary added next to the
+  Today summary (same four figures, 1st of the month to today).
+  Cards verified against the data and left as they are.
+- Report math lives in `lib/calc.ts` (`profitLoss`,
+  `rangeSummary`, `stockReportRows`, `partyOutstandingRows`).
+
 ## Later phases
 
-- Phase 4: Dashboard & Reports (six reports, Profit & Loss)
 - Phase 5: Testing & Handover (worked §4.1 scenario, user guide)
