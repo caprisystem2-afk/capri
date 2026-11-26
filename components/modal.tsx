@@ -8,7 +8,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const SIZES = {
@@ -33,11 +33,6 @@ export function Modal({
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Close on Escape.
   useEffect(() => {
@@ -60,7 +55,10 @@ export function Modal({
     };
   }, [open ]);
 
-  if (!open || !mounted) return null;
+  // Closed modals render nothing (so a form inside starts fresh on
+  // every open). `open` is only ever true after a client interaction,
+  // so document exists here; the check keeps the server render safe.
+  if (!open || typeof document === "undefined") return null;
 
   return createPortal(
     <div
