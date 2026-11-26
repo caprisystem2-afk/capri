@@ -1,0 +1,110 @@
+// Receive Payment server actions (Brief section 3, module 04).
+// A standalone payment is ONE row in payments.json with invoice_id null.
+// It reduces the party balance and appears in the Party Ledger
+// automatically, because the ledger is derived from invoices + payments
+// (lib/calc.ts partyLedger). Over-payment is allowed: the balance goes
+// negative and is shown as a credit (Brief section 10, Q7).
+// A bill-linked payment can ONLY be removed by deleting the whole bill
+// (Phase 2 behaviour) — deleting it here is refused.
+
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { appendRow, readTable, writeTable } from "@/lib/store";
+import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
+import { partyBalance } from "@/lib/calc";
+import { requireAuth } from "@/lib/auth";
+import type { ActionState } from "./products";
+
+const fail = (message: string): ActionState => ({ ok: false, message });
+const done = (message: string): ActionState => ({ ok: true, message });
+
+function validDate(raw: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
+}
+
+export async function receivePaymentAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAuth();
+  const partyId = String(formData.get("party_id") ?? "");
+  const date = validDate(String(formData.get("date") ?? "").trim());
+  const amount = parseAmountInput(String(formData.get("amount") ?? ""));
+  const remarks = String(formData.get("remarks") ?? "").trim();
+  // Standalone payments have no invoice; the field is only honoured if
+  // a real invoice of this party is named (defensive — the UI never sends it).
+  const invoiceIdRaw = String(formData.get("invoice_id") ?? "").trim();
+  const invoiceId = invoiceIdRaw === "" ? null : invoiceIdRaw;
+
+  if (!partyId) return fail("Select a party first.");
+  const parties = await readTable("parties");
+  const party = parties.find((p) => p.id === partyId && p.is_active);
+  if (!party) return fail("Party not found or deactivated.");
+  if (amount === null || amount <= 0) {
+    return fail("Amount must be a number more than 0.");
+  }
+  if (invoiceId) {
+    const invoices = await readTable("invoices");
+    const invoice = invoices.find((i) => i.id === invoiceId && i.party_id === partyId);
+    if (!invoice) return fail("Linked bill not found for this party.");
+  }
+
+  await appendRow("payments", {
+    date,
+    party_id: partyId,
+    invoice_id: invoiceId,
+    amount,
+    remarks,
+  });
+
+  const balance = await partyBalance(partyId);
+  revalidatePath(`/parties/${partyId}`);
+  revalidatePath("/parties");
+  revalidatePath("/payments/new");
+  revalidatePath("/");
+
+  const balanceNote =
+    balance < 0
+      ? ` Credit ${formatRs(-balance)}.`
+      : ` Remaining balance ${formatRs(balance)}.`;
+  return done(
+    `Payment of ${formatRs(amount)} received from "${party.name}".${balanceNote}`,
+  );
+}
+
+/**
+ * Delete a STANDALONE payment only (invoice_id null). A payment linked
+ * to a bill is refused here — delete the whole bill instead, which
+ * reverses the stock and the payment together.
+ */
+export async function deletePaymentAction(formData: FormData): Promise<void> {
+  await requireAuth();
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/parties");
+
+  const payments = await readTable("payments");
+  const payment = payments.find((p) => p.id === id);
+  if (!payment) redirect("/parties");
+
+  if (payment.invoice_id) {
+    const invoices = await readTable("invoices");
+    const invoice = invoices.find((i) => i.id === payment.invoice_id);
+    redirect(
+      `/parties/${payment.party_id}?msg=${encodeURIComponent(
+        `This payment is linked to Bill ${invoice?.invoice_no ?? ""} and cannot be deleted on its own. Delete the whole bill to remove it.`,
+      )}`,
+    );
+  }
+
+  await writeTable(
+    "payments",
+    payments.filter((p) => p.id !== id),
+  );
+  redirect(
+    `/parties/${payment.party_id}?msg=${encodeURIComponent(
+      `Payment of ${formatRs(payment.amount)} deleted. The party balance was restored.`,
+    )}`,
+  );
+}
