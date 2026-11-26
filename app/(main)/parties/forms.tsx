@@ -12,7 +12,7 @@ import {
 import type { ActionState } from "@/app/actions/products";
 import type { Party } from "@/lib/types";
 import { Modal } from "@/components/modal";
-import { btnPrimary, inputCls, labelCls } from "@/components/form-styles";
+import { btnPrimary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
 
@@ -128,11 +128,7 @@ export function EditPartyModal({ party }: { party: Party }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
-      >
+      <button type="button" onClick={() => setOpen(true)} className={btnSecondarySm}>
         Edit
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Edit Party — ${party.name}`}>
