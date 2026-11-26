@@ -45,7 +45,12 @@ export function ReceivePaymentForm({
   return (
     <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {fixedParty ? (
-        <input type="hidden" name="party_id" value={parties[0].id} />
+        <>
+          <input type="hidden" name="party_id" value={parties[0].id} />
+          <p className="text-sm text-gray-700">
+            Party: <span className="font-semibold text-black">{parties[0].name}</span>
+          </p>
+        </>
       ) : (
         <label className={labelCls}>
           Party *
