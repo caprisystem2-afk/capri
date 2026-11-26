@@ -123,6 +123,9 @@ export interface Settings {
   address: string;
   phone: string;
   invoice_prefix: string;
+  /** Highest invoice number ever issued (never goes down, even when a
+   *  bill is deleted) — so invoice numbers are never reused. */
+  last_invoice_no?: number;
 }
 
 export interface Session {
