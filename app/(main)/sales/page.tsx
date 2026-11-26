@@ -1,9 +1,15 @@
 // Sales & Billing list (Brief section 3, module 03): every bill with
-// its amounts. Click a bill to view and print it.
+// its amounts. Click a bill to view and print it. New Bill opens as a
+// large modal on this page — the bill-form data (parties, products,
+// stock, balances, next invoice number) is loaded here, where the
+// modal lives.
 
 import Link from "next/link";
-import { getInvoices, getParties } from "@/lib/db";
+import { getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
+import { availableStockMap, nextInvoiceNo, partyBalance } from "@/lib/calc";
 import { formatRs } from "@/lib/money";
+import { NewBillModal, type BillFormData } from "./form";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +19,13 @@ export default async function SalesPage({
   searchParams: Promise<{ saved?: string; msg?: string }>;
 }) {
   const { saved, msg } = await searchParams;
-  const [invoices, parties] = await Promise.all([getInvoices(), getParties()]);
+  const [invoices, parties, products, settings, stockMap] = await Promise.all([
+    getInvoices(),
+    getParties(),
+    getProducts(),
+    getSettings(),
+    availableStockMap(),
+  ]);
   const partyName = (id: string) => parties.find((p) => p.id === id)?.name ?? "Unknown party";
 
   const savedInvoice = saved ? invoices.find((i) => i.id === saved) : undefined;
@@ -25,16 +37,30 @@ export default async function SalesPage({
     a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date),
   );
 
+  // Bill-form data for the New Bill modal.
+  const activeParties = parties.filter((p) => p.is_active);
+  const activeProducts = products.filter((p) => p.is_active);
+  const balances: Record<string, number> = {};
+  for (const p of activeParties) {
+    balances[p.id] = await partyBalance(p.id);
+  }
+  const stock: Record<string, number> = {};
+  for (const p of activeProducts) {
+    stock[p.id] = stockMap.get(p.id) ?? 0;
+  }
+  const billData: BillFormData = {
+    parties: activeParties,
+    products: activeProducts,
+    stock,
+    balances,
+    nextInvoiceNo: nextInvoiceNo(settings.invoice_prefix, invoices, settings.last_invoice_no ?? 0),
+  };
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-black">Sales &amp; Billing</h1>
-        <Link
-          href="/sales/new"
-          className="rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d]"
-        >
-          + New Bill
-        </Link>
+        <NewBillModal data={billData} />
       </div>
 
       {savedMsg && (
@@ -49,25 +75,28 @@ export default async function SalesPage({
       )}
 
       {sorted.length === 0 ? (
-        <p className="mt-4 rounded border border-gray-300 bg-white px-4 py-3 text-sm text-gray-700">
-          No bills yet. Create your first bill with the New Bill button.
-        </p>
+        <div className="mt-4 rounded border border-gray-300 bg-white p-5">
+          <p className="text-sm text-gray-700">No bills yet.</p>
+          <div className="mt-3">
+            <NewBillModal data={billData} />
+          </div>
+        </div>
       ) : (
         <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
-          <table className="w-full border-collapse text-sm">
+          <table className={tableCls}>
             <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Invoice No.</th>
-                <th className="py-2 pr-3">Date</th>
-                <th className="py-2 pr-3">Party</th>
-                <th className="py-2 pr-3">Bill Amount</th>
-                <th className="py-2 pr-3">Paid</th>
-                <th className="py-2 pr-3">Remaining</th>
+              <tr className={headRowCls}>
+                <th className={thCls}>Invoice No.</th>
+                <th className={thCls}>Date</th>
+                <th className={thCls}>Party</th>
+                <th className={thNumCls}>Bill Amount</th>
+                <th className={thNumCls}>Paid</th>
+                <th className={thNumCls}>Remaining</th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((inv) => (
-                <tr key={inv.id} className="border-b border-gray-200">
+                <tr key={inv.id} className={rowCls}>
                   <td className="py-2 pr-3 font-semibold">
                     <Link href={`/sales/${inv.id}`} className="text-[#166534] underline">
                       {inv.invoice_no}
@@ -75,9 +104,9 @@ export default async function SalesPage({
                   </td>
                   <td className="py-2 pr-3">{inv.date}</td>
                   <td className="py-2 pr-3">{partyName(inv.party_id)}</td>
-                  <td className="py-2 pr-3">{formatRs(inv.bill_total)}</td>
-                  <td className="py-2 pr-3">{formatRs(inv.paid_amount)}</td>
-                  <td className="py-2 pr-3 font-semibold text-black">{formatRs(inv.remaining_balance)}</td>
+                  <td className={tdNumCls}>{formatRs(inv.bill_total)}</td>
+                  <td className={tdNumCls}>{formatRs(inv.paid_amount)}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(inv.remaining_balance)}</td>
                 </tr>
               ))}
             </tbody>

@@ -2,6 +2,7 @@
 // totals, per-line stock warnings, quick "add new party". The server
 // action re-validates everything (party, rows, stock, amounts) before
 // writing anything, so this client-side math is display only.
+// Shown inside a large Modal on /sales — see NewBillModal below.
 
 "use client";
 
@@ -11,15 +12,10 @@ import { createInvoiceAction, type CreateInvoiceState } from "@/app/actions/invo
 import { quickAddPartyAction } from "@/app/actions/parties";
 import { formatRs, todayISO } from "@/lib/money";
 import type { Party, Product } from "@/lib/types";
+import { Modal } from "@/components/modal";
+import { btnPrimary, btnSecondary, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: CreateInvoiceState = { ok: false, message: "" };
-
-const inputCls = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
-const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
-const btnCls =
-  "rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60";
-const ghostBtnCls =
-  "rounded border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-gray-100 disabled:opacity-60";
 
 interface Row {
   key: number;
@@ -38,7 +34,7 @@ export interface BillFormData {
   nextInvoiceNo: string;
 }
 
-export function NewBillForm({ data }: { data: BillFormData }) {
+export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?: () => void }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(createInvoiceAction, initialState);
   const [parties, setParties] = useState<Party[]>(data.parties);
@@ -169,7 +165,6 @@ export function NewBillForm({ data }: { data: BillFormData }) {
 
       {/* Header: invoice no., date, party */}
       <section className="rounded border border-gray-300 bg-white p-5">
-        <h2 className="text-lg font-bold text-black">New Bill</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={labelCls}>
             Invoice No. (auto)
@@ -236,7 +231,7 @@ export function NewBillForm({ data }: { data: BillFormData }) {
               />
             </label>
             <div className="flex items-end">
-              <button type="button" onClick={handleQuickAdd} disabled={quickPending} className={btnCls}>
+              <button type="button" onClick={handleQuickAdd} disabled={quickPending} className={btnPrimary}>
                 {quickPending ? "Adding…" : "Add Party"}
               </button>
             </div>
@@ -392,13 +387,13 @@ export function NewBillForm({ data }: { data: BillFormData }) {
 
       {/* Actions */}
       <div className="mt-6 flex flex-wrap gap-3">
-        <button type="submit" name="intent" value="save" disabled={pending || hasStockError} className={btnCls}>
+        <button type="submit" name="intent" value="save" disabled={pending || hasStockError} className={btnPrimary}>
           {pending ? "Saving…" : "Save"}
         </button>
-        <button type="submit" name="intent" value="print" disabled={pending || hasStockError} className={btnCls}>
+        <button type="submit" name="intent" value="print" disabled={pending || hasStockError} className={btnPrimary}>
           {pending ? "Saving…" : "Save & Print"}
         </button>
-        <button type="button" onClick={() => router.push("/sales")} className={ghostBtnCls}>
+        <button type="button" onClick={() => (onCancel ? onCancel() : router.push("/sales"))} className={btnSecondary}>
           Cancel
         </button>
       </div>
@@ -419,5 +414,26 @@ export function NewBillForm({ data }: { data: BillFormData }) {
         </p>
       )}
     </form>
+  );
+}
+
+export function NewBillModal({ data }: { data: BillFormData }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        + New Bill
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="New Bill" size="lg">
+        {data.products.length === 0 ? (
+          <p className="text-sm text-gray-700">
+            No active products with stock yet. Add a product and Stock In first, then create a
+            bill.
+          </p>
+        ) : (
+          <NewBillForm data={data} onCancel={() => setOpen(false)} />
+        )}
+      </Modal>
+    </>
   );
 }
