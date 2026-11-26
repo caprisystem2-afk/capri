@@ -3,7 +3,14 @@
 
 import { readTable } from "@/lib/store";
 import { formatRs, todayISO } from "@/lib/money";
-import { availableStockMap, stockValue, todaySummary, totalPendingPayments } from "@/lib/calc";
+import {
+  availableStockMap,
+  monthStartISO,
+  rangeSummary,
+  stockValue,
+  todaySummary,
+  totalPendingPayments,
+} from "@/lib/calc";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +34,11 @@ function Card({
 
 export default async function DashboardPage() {
   const today = todayISO();
-  const [products, summary, pending] = await Promise.all([
+  const monthStart = monthStartISO(today);
+  const [products, summary, month, pending] = await Promise.all([
     readTable("products"),
     todaySummary(today),
+    rangeSummary(monthStart, today),
     totalPendingPayments(),
   ]);
   const stockMap = await availableStockMap();
@@ -85,6 +94,31 @@ export default async function DashboardPage() {
           <div>
             <p className="text-sm text-gray-600">Estimated Profit</p>
             <p className="text-xl font-bold text-black">{formatRs(summary.profit)}</p>
+            <p className="text-xs text-gray-500">Sales − cost of goods sold</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded border border-gray-300 bg-white p-5">
+        <h2 className="text-base font-bold text-black">
+          Business Summary — This Month ({monthStart} to {today})
+        </h2>
+        <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div>
+            <p className="text-sm text-gray-600">Sales</p>
+            <p className="text-xl font-bold text-black">{formatRs(month.sales)}</p>
+          </div>
+          <div>
+            <p className="text-sm text-gray-600">Payments Received</p>
+            <p className="text-xl font-bold text-black">{formatRs(month.paymentsReceived)}</p>
+          </div>
+          <div>
+            <p className="text-sm text-gray-600">Expenses</p>
+            <p className="text-xl font-bold text-black">{formatRs(month.expenses)}</p>
+          </div>
+          <div>
+            <p className="text-sm text-gray-600">Estimated Profit</p>
+            <p className="text-xl font-bold text-black">{formatRs(month.profit)}</p>
             <p className="text-xs text-gray-500">Sales − cost of goods sold</p>
           </div>
         </div>
