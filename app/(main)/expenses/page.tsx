@@ -5,7 +5,6 @@
 // category). Expenses feed the Dashboard and the Profit & Loss report
 // (Phase 4) through the expenses table.
 
-import Link from "next/link";
 import { getExpenseCategories, getExpenses } from "@/lib/db";
 import { formatRs, todayISO } from "@/lib/money";
 import {
@@ -13,23 +12,41 @@ import {
   reactivateCategoryAction,
 } from "@/app/actions/expenses";
 import {
-  AddCategoryForm,
-  AddExpenseForm,
+  AddCategoryModal,
+  AddExpenseModal,
   DeleteExpenseButton,
-  EditExpenseForm,
-  RenameCategoryForm,
+  EditExpenseModal,
+  RenameCategoryModal,
 } from "./forms";
+import { btnSecondarySm } from "@/components/form-styles";
+import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="mt-6 rounded border border-gray-300 bg-white p-5">
-      <h2 className="text-lg font-bold text-black">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-black">{title}</h2>
+        {actions}
+      </div>
       {children}
     </section>
   );
 }
+
+const filterInputCls =
+  "rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#166534]";
+const filterBtnCls =
+  "rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]";
 
 function validDate(raw: string | undefined, fallback: string): string {
   return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : fallback;
@@ -43,7 +60,6 @@ export default async function ExpensesPage({
     to?: string;
     category?: string;
     day?: string;
-    edit?: string;
     msg?: string;
   }>;
 }) {
@@ -84,39 +100,21 @@ export default async function ExpensesPage({
     byCategory.set(name, (byCategory.get(name) ?? 0) + e.amount);
   }
 
-  const editing = params.edit
-    ? expenses.find((e) => e.id === params.edit)
-    : undefined;
-
   return (
     <div>
-      <h1 className="text-2xl font-bold text-black">Expenses</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-black">Expenses</h1>
+        {activeCategories.length === 0 ? (
+          <p className="text-sm text-gray-600">Add a category below first, then add expenses.</p>
+        ) : (
+          <AddExpenseModal categories={activeCategories} />
+        )}
+      </div>
 
       {params.msg && (
         <p className="mt-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
           {params.msg}
         </p>
-      )}
-
-      <Section title="Add Expense">
-        {activeCategories.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">
-            No active categories yet. Add a category below first.
-          </p>
-        ) : (
-          <AddExpenseForm categories={activeCategories} />
-        )}
-      </Section>
-
-      {editing && (
-        <Section title="Edit Expense">
-          <EditExpenseForm expense={editing} categories={categories} />
-          <p className="mt-3 text-sm">
-            <Link href="/expenses" className="text-[#166534] underline">
-              Cancel editing
-            </Link>
-          </p>
-        </Section>
       )}
 
       <Section title="Daily Expense Summary">
@@ -126,17 +124,9 @@ export default async function ExpensesPage({
           {categoryFilter && <input type="hidden" name="category" value={categoryFilter} />}
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
             Day
-            <input
-              type="date"
-              name="day"
-              defaultValue={day}
-              className="rounded border border-gray-300 px-3 py-2 text-sm text-black"
-            />
+            <input type="date" name="day" defaultValue={day} className={filterInputCls} />
           </label>
-          <button
-            type="submit"
-            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100"
-          >
+          <button type="submit" className={filterBtnCls}>
             Show
           </button>
         </form>
@@ -147,24 +137,26 @@ export default async function ExpensesPage({
         {dayExpenses.length === 0 ? (
           <p className="mt-2 text-sm text-gray-600">No expenses on this day.</p>
         ) : (
-          <table className="mt-2 w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-gray-300 text-left">
-                <th className="py-2 pr-3">Category</th>
-                <th className="py-2 pr-3">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...byCategory.entries()]
-                .sort((a, b) => b[1] - a[1])
-                .map(([name, amount]) => (
-                  <tr key={name} className="border-b border-gray-200">
-                    <td className="py-2 pr-3">{name}</td>
-                    <td className="py-2 pr-3 font-semibold text-black">{formatRs(amount)}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <div className="mt-2 overflow-x-auto">
+            <table className={tableCls}>
+              <thead>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Category</th>
+                  <th className={thNumCls}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...byCategory.entries()]
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([name, amount]) => (
+                    <tr key={name} className={rowCls}>
+                      <td className="py-2 pr-3">{name}</td>
+                      <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(amount)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
 
@@ -173,29 +165,15 @@ export default async function ExpensesPage({
           <input type="hidden" name="day" value={day} />
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
             From
-            <input
-              type="date"
-              name="from"
-              defaultValue={from}
-              className="rounded border border-gray-300 px-3 py-2 text-sm text-black"
-            />
+            <input type="date" name="from" defaultValue={from} className={filterInputCls} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
             To
-            <input
-              type="date"
-              name="to"
-              defaultValue={to}
-              className="rounded border border-gray-300 px-3 py-2 text-sm text-black"
-            />
+            <input type="date" name="to" defaultValue={to} className={filterInputCls} />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
             Category
-            <select
-              name="category"
-              defaultValue={categoryFilter}
-              className="rounded border border-gray-300 px-3 py-2 text-sm text-black"
-            >
+            <select name="category" defaultValue={categoryFilter} className={filterInputCls}>
               <option value="">All categories</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -205,45 +183,42 @@ export default async function ExpensesPage({
               ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100"
-          >
+          <button type="submit" className={filterBtnCls}>
             Filter
           </button>
         </form>
 
         {shown.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-600">
-            No expenses match this filter.
-          </p>
+          <div className="mt-3">
+            <p className="text-sm text-gray-600">No expenses match this filter.</p>
+            {activeCategories.length > 0 && (
+              <div className="mt-3">
+                <AddExpenseModal categories={activeCategories} />
+              </div>
+            )}
+          </div>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className={tableCls}>
               <thead>
-                <tr className="border-b border-gray-300 text-left">
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Category</th>
-                  <th className="py-2 pr-3">Description</th>
-                  <th className="py-2 pr-3">Amount</th>
-                  <th className="py-2 pr-3">Actions</th>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Date</th>
+                  <th className={thCls}>Category</th>
+                  <th className={thCls}>Description</th>
+                  <th className={thNumCls}>Amount</th>
+                  <th className={thCls}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((e) => (
-                  <tr key={e.id} className="border-b border-gray-200">
+                  <tr key={e.id} className={rowCls}>
                     <td className="py-2 pr-3">{e.date}</td>
                     <td className="py-2 pr-3">{categoryName.get(e.category_id) ?? "—"}</td>
                     <td className="py-2 pr-3">{e.description || "—"}</td>
-                    <td className="py-2 pr-3 font-semibold text-black">{formatRs(e.amount)}</td>
+                    <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(e.amount)}</td>
                     <td className="py-2 pr-3">
                       <div className="flex gap-2">
-                        <Link
-                          href={`/expenses?from=${from}&to=${to}&category=${categoryFilter}&day=${day}&edit=${e.id}`}
-                          className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100"
-                        >
-                          Edit
-                        </Link>
+                        <EditExpenseModal expense={e} categories={categories} />
                         <DeleteExpenseButton expenseId={e.id} amountLabel={formatRs(e.amount)} />
                       </div>
                     </td>
@@ -255,7 +230,7 @@ export default async function ExpensesPage({
                   <td colSpan={3} className="py-2 pr-3">
                     Total
                   </td>
-                  <td className="py-2 pr-3">{formatRs(historyTotal)}</td>
+                  <td className={tdNumCls}>{formatRs(historyTotal)}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -264,8 +239,7 @@ export default async function ExpensesPage({
         )}
       </Section>
 
-      <Section title="Expense Categories">
-        <AddCategoryForm />
+      <Section title="Expense Categories" actions={<AddCategoryModal />}>
         {categories.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">No categories yet.</p>
         ) : (
@@ -275,7 +249,8 @@ export default async function ExpensesPage({
                 key={c.id}
                 className={`flex flex-wrap items-center gap-3 rounded border border-gray-200 p-3 ${!c.is_active ? "opacity-60" : ""}`}
               >
-                <RenameCategoryForm category={c} />
+                <span className="text-sm font-semibold text-black">{c.name}</span>
+                <RenameCategoryModal category={c} />
                 {!c.is_active && (
                   <span className="text-xs text-gray-500">Deactivated</span>
                 )}
@@ -284,7 +259,7 @@ export default async function ExpensesPage({
                     <input type="hidden" name="id" value={c.id} />
                     <button
                       type="submit"
-                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100"
+                      className={btnSecondarySm}
                       title="Deactivating hides the category from new expenses. Old expenses keep it."
                     >
                       Deactivate
@@ -293,10 +268,7 @@ export default async function ExpensesPage({
                 ) : (
                   <form action={reactivateCategoryAction}>
                     <input type="hidden" name="id" value={c.id} />
-                    <button
-                      type="submit"
-                      className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100"
-                    >
+                    <button type="submit" className={btnSecondarySm}>
                       Reactivate
                     </button>
                   </form>

@@ -2,10 +2,11 @@
 // actions convert to paisa. Categories are managed on the same page:
 // add, rename, deactivate / reactivate — never deleted, so expenses
 // already filed under a category keep their category name.
+// Shown inside a Modal — see the *Modal launchers at the bottom.
 
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
   addCategoryAction,
   addExpenseAction,
@@ -16,13 +17,10 @@ import {
 import type { ActionState } from "@/app/actions/products";
 import { todayISO } from "@/lib/money";
 import type { Expense, ExpenseCategory } from "@/lib/types";
+import { Modal } from "@/components/modal";
+import { btnDangerSm, btnPrimary, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
-
-const inputCls = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
-const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
-const btnCls =
-  "rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60";
 
 function Message({ state }: { state: ActionState }) {
   if (!state.message) return null;
@@ -61,10 +59,19 @@ function CategorySelect({
   );
 }
 
-export function AddExpenseForm({ categories }: { categories: ExpenseCategory[] }) {
+export function AddExpenseForm({
+  categories,
+  onSuccess,
+}: {
+  categories: ExpenseCategory[];
+  onSuccess?: () => void;
+}) {
   const [state, formAction, pending] = useActionState(addExpenseAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
@@ -82,11 +89,11 @@ export function AddExpenseForm({ categories }: { categories: ExpenseCategory[] }
         <input name="description" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={pending} className={btnCls}>
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Expense"}
         </button>
       </div>
-      <div className="sm:col-span-2 lg:col-span-4">
+      <div className="sm:col-span-2">
         <Message state={state} />
       </div>
     </form>
@@ -96,13 +103,18 @@ export function AddExpenseForm({ categories }: { categories: ExpenseCategory[] }
 export function EditExpenseForm({
   expense,
   categories,
+  onSuccess,
 }: {
   expense: Expense;
   categories: ExpenseCategory[];
+  onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(updateExpenseAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={expense.id} />
       <label className={labelCls}>
         Date *
@@ -129,11 +141,11 @@ export function EditExpenseForm({
         <input name="description" defaultValue={expense.description} className={inputCls} />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={pending} className={btnCls}>
+        <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Save Changes"}
         </button>
       </div>
-      <div className="sm:col-span-2 lg:col-span-4">
+      <div className="sm:col-span-2">
         <Message state={state} />
       </div>
     </form>
@@ -155,7 +167,7 @@ export function DeleteExpenseButton({ expenseId, amountLabel }: { expenseId: str
             e.preventDefault();
           }
         }}
-        className="rounded border border-red-300 bg-white px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+        className={btnDangerSm}
       >
         Delete
       </button>
@@ -163,47 +175,132 @@ export function DeleteExpenseButton({ expenseId, amountLabel }: { expenseId: str
   );
 }
 
-export function AddCategoryForm() {
+export function AddCategoryForm({ onSuccess }: { onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(addCategoryAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="mt-3 flex flex-wrap items-end gap-3">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         New Category Name *
         <input name="name" required className={inputCls} placeholder="e.g. Stationery" />
       </label>
-      <button type="submit" disabled={pending} className={btnCls}>
-        {pending ? "Saving…" : "Add Category"}
-      </button>
-      <div className="w-full">
+      <div className="flex items-end">
+        <button type="submit" disabled={pending} className={btnPrimary}>
+          {pending ? "Saving…" : "Add Category"}
+        </button>
+      </div>
+      <div className="sm:col-span-2">
         <Message state={state} />
       </div>
     </form>
   );
 }
 
-/** One row's rename form (inline name field + Save). */
-export function RenameCategoryForm({ category }: { category: ExpenseCategory }) {
+/** Rename form (name field + Save), shown in a modal. */
+export function RenameCategoryForm({
+  category,
+  onSuccess,
+}: {
+  category: ExpenseCategory;
+  onSuccess?: () => void;
+}) {
   const [state, formAction, pending] = useActionState(updateCategoryAction, initialState);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={category.id} />
-      <input
-        name="name"
-        required
-        defaultValue={category.name}
-        className={`${inputCls} w-40 py-1`}
-        aria-label="Category name"
-      />
+      <label className={labelCls}>
+        Category Name *
+        <input
+          name="name"
+          required
+          defaultValue={category.name}
+          className={inputCls}
+          aria-label="Category name"
+        />
+      </label>
+      <div className="flex items-end">
+        <button type="submit" disabled={pending} className={btnPrimary}>
+          {pending ? "Saving…" : "Rename"}
+        </button>
+      </div>
+      <div className="sm:col-span-2">
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function AddExpenseModal({ categories }: { categories: ExpenseCategory[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        + Add Expense
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Add Expense">
+        <AddExpenseForm categories={categories} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+export function EditExpenseModal({
+  expense,
+  categories,
+}: {
+  expense: Expense;
+  categories: ExpenseCategory[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
       <button
-        type="submit"
-        disabled={pending}
-        className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100"
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+      >
+        Edit
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Edit Expense">
+        <EditExpenseForm expense={expense} categories={categories} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+export function AddCategoryModal() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        + Add Category
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Add Category">
+        <AddCategoryForm onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
+
+export function RenameCategoryModal({ category }: { category: ExpenseCategory }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
       >
         Rename
       </button>
-      {state.message && (
-        <span className={`text-xs ${state.ok ? "text-green-800" : "text-red-700"}`}>{state.message}</span>
-      )}
-    </form>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Rename Category — ${category.name}`}>
+        <RenameCategoryForm category={category} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
   );
 }
