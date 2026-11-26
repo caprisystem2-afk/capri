@@ -7,7 +7,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { readSettings, writeSettings } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { getOrganizationId, getSettings } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import type { ActionState } from "./products";
 
@@ -32,18 +33,27 @@ export async function saveSettingsAction(
     );
   }
 
-  const current = await readSettings();
-  await writeSettings({
-    business_name: businessName,
-    address,
-    phone,
-    invoice_prefix: invoicePrefix,
-    // Keep the highest invoice number ever issued, so numbers are
-    // never reused even if the prefix changes.
-    ...(current.last_invoice_no !== undefined
-      ? { last_invoice_no: current.last_invoice_no }
-      : {}),
-  });
+  const current = await getSettings();
+  const orgId = await getOrganizationId();
+  if (!orgId) {
+    return fail("No organization linked to this account. Link your login in Supabase first.");
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("settings").upsert(
+    {
+      organization_id: orgId,
+      business_name: businessName,
+      address,
+      phone,
+      invoice_prefix: invoicePrefix,
+      // Keep the highest invoice number ever issued, so numbers are
+      // never reused even if the prefix changes.
+      last_invoice_no: current.last_invoice_no ?? 0,
+    },
+    { onConflict: "organization_id" },
+  );
+  if (error) return fail(error.message);
 
   revalidatePath("/");
   revalidatePath("/settings");
