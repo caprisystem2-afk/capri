@@ -1,13 +1,1 @@
-[
-  {
-    "id": "512b08cb-f7ab-4a78-a535-da5b954173df",
-    "invoice_no": "INV-0002",
-    "date": "2026-11-26",
-    "party_id": "112bc816-ba08-46bd-b097-4a721bdf8980",
-    "bill_total": 150000,
-    "previous_balance": 2000000,
-    "paid_amount": 0,
-    "remaining_balance": 2150000,
-    "created_at": "2026-11-26T15:02:51.369Z"
-  }
-]
+[]

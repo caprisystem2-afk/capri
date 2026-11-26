@@ -103,6 +103,72 @@ directly.
 - Report math lives in `lib/calc.ts` (`profitLoss`,
   `rangeSummary`, `stockReportRows`, `partyOutstandingRows`).
 
+## Phase 5 — Testing & Handover (done 2026-11-26)
+
+- Worked §4.1 scenario replayed end-to-end in a real browser
+  (`tests/section-4-1-replay.mjs`, Playwright): **38/38 checks pass** —
+  party 20,000 → stock 100 → bill 15,000 / paid 10,000 / total 35,000 /
+  remaining 25,000 → stock 0 with a Sale entry → ledger Opening /
+  Bill / Payment / 25,000 → expense 1,000 → P&L 15,000 / 12,000 /
+  3,000 / 1,000 / 2,000.
+- Guard rails (`tests/guard-rails.mjs`, all pass): over-sell is blocked
+  with a warning and nothing saves; deleting a bill restores stock and
+  balance; invoice numbers are never reused (deleted INV-0001 → next
+  bill is INV-0002); standalone payments reduce the balance;
+  over-payment shows as Credit.
+- Screenshot sweep (`tests/screenshot-sweep.mjs`): all 18 routes at
+  desktop 1280×900 and mobile 390×844 (36 screenshots in
+  `tests/screenshots/`), zero horizontal overflow after the responsive
+  nav fix below; print PDFs (`tests/prints/`) contain the bill/report
+  with no sidebar; backup/restore verified end-to-end (marker product
+  removed by restore, §4.1 data intact).
+- Extra checks (`tests/extra-checks.mjs`, all pass): editing product
+  rates never rewrites a saved bill or its P&L; report date/category
+  filters work; every route returns 200.
+- Fixes in this phase: dashboard Total Stock now counts ALL products
+  (guide §3: "sum of available quantity of all products", including
+  deactivated ones); Daily Sales remaining total is labelled "(incl.
+  previous balance)"; the sidebar stacks as a top bar on narrow
+  screens so no page overflows horizontally on mobile; the Receive
+  Payment form now shows which party the payment is for when there is
+  only one active party.
+- Run the checks yourself (production server on port 3100 first):
+  `node tests/section-4-1-replay.mjs`, `node tests/screenshot-sweep.mjs`,
+  `node tests/guard-rails.mjs`, `node tests/extra-checks.mjs`.
+  The scripts use the Playwright install already on this machine and
+  import nothing from the app except over HTTP. They create test data —
+  restore the pristine backup afterwards with
+  `node tests/restore-backup.mjs tests/backups/pristine-backup-2026-11-26.json`
+  and log all sessions out with `node tests/logout-all-sessions.mjs`.
+  `tests/backups/` keeps the pristine backup and the §4.1 backup used
+  by the guard/extra scripts.
+
+## Backup & restore (how-to)
+
+- **Download a backup:** Settings → Download Backup (or
+  `GET /api/backup` while logged in). One JSON file with all nine data
+  tables, the format version and the export date.
+- **Restore:** Settings → choose the backup file → Restore Backup
+  (asks for confirmation first). The whole file is validated before
+  anything is written, so a bad file changes nothing. Restoring
+  replaces ALL data, including `last_invoice_no`, so bill numbers are
+  never reused. Sessions are not part of a backup — restoring never
+  logs you out. There is no automatic daily backup: download one
+  whenever the data matters (e.g. at the end of each working day) and
+  keep the file somewhere safe, not only on this machine.
+
+## Still pending (not built)
+
+- No git repo / remote yet — create one and push when the owner says so.
+- No deployment — the app runs locally (`npm run dev` / `npm start`);
+  pick a host (e.g. Vercel) when the owner says so. Remember the data
+  lives in `data/` JSON files on that machine: back them up before any
+  move, and set `ADMIN_EMAIL` / `ADMIN_PASSWORD` to real values before
+  putting the app on a shared server.
+- No Supabase / database migration — the JSON store is the whole
+  database by design (local-first, single admin). A migration is a
+  separate decision, not a missing fix.
+
 ## Later phases
 
 - Phase 5: Testing & Handover (worked §4.1 scenario, user guide)

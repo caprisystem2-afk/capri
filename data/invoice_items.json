@@ -1,12 +1,1 @@
-[
-  {
-    "id": "a8d80dc4-9d5c-4b01-8296-872cf470da53",
-    "invoice_id": "512b08cb-f7ab-4a78-a535-da5b954173df",
-    "product_id": "032df75a-6160-49e7-87e2-72d4dfedcf86",
-    "qty": 10,
-    "rate": 15000,
-    "line_total": 150000,
-    "purchase_rate_at_sale": 12000,
-    "created_at": "2026-11-26T15:02:51.369Z"
-  }
-]
+[]

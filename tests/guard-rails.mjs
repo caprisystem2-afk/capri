@@ -42,6 +42,7 @@ async function pickParty(page, form, partyId) {
     check("payment form shows which party the payment is for", shown.includes("Ali Traders"));
   }
 }
+async function partyBalanceText(page) {
   await page.goto(BASE + "/parties/" + partyId, { waitUntil: "networkidle" });
   return bodyText(page);
 }
@@ -131,7 +132,7 @@ try {
   await page.waitForTimeout(800);
   check("G6 — stock is back to 100", (await stockQty(page)) === "100");
   body = await partyBalanceText(page);
-  check("G6 — balance is Credit Rs. 3,500 (20,000 − 25,500 payments)", body.includes("Credit Rs. 3,500"), body.match(/Credit Rs\. [\d,]+/)?.[0] ?? "");
+  check("G6 — balance is Credit Rs. 5,500 (20,000 − 500 − 25,000 payments)", body.includes("Credit Rs. 5,500"), body.match(/Credit Rs\. [\d,]+/)?.[0] ?? "");
   await page.goto(BASE + "/sales", { waitUntil: "networkidle" });
   body = await bodyText(page);
   check("G6 — no bills remain", body.includes("No bills yet"));

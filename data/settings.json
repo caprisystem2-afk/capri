@@ -2,6 +2,5 @@
   "business_name": "My Trading Business",
   "address": "",
   "phone": "",
-  "invoice_prefix": "INV",
-  "last_invoice_no": 2
+  "invoice_prefix": "INV"
 }
