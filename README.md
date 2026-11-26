@@ -63,10 +63,27 @@ directly.
 - COGS = sold quantity × purchase rate at sale
 - Gross profit = sales − COGS; net profit = gross profit − expenses
 
+## Phase 3 — Payments & Expenses (done)
+
+- Receive Payment: standalone payments on the party page and at
+  `/payments/new`; they reduce the party balance and appear in the
+  Party Ledger. Over-payment is allowed and shows as a credit balance.
+  Standalone payments can be deleted (with confirmation); a payment
+  made on a bill can only go away by deleting the whole bill.
+- Expenses: add by category, history with date-range and category
+  filters and a total, daily summary grouped by category, edit /
+  delete, and category management (add / rename / deactivate /
+  reactivate — never deleted, so old expenses keep their category).
+- Settings: business name, address, phone and invoice prefix, used on
+  printed bills and in new bill numbers.
+- Backup & Restore (manual only): Settings → Download Backup saves one
+  JSON file with all nine data tables, the format version and the
+  export date; Restore validates the whole file first and only then
+  replaces all data, including `last_invoice_no`, so bill numbers are
+  never reused. There is no automatic daily backup in this local-first
+  build.
+
 ## Later phases
 
-- Phase 2: Parties & Billing (party management, invoices, automatic stock
-  deduction, print bill)
-- Phase 3: Payments & Expenses (party ledger, receive payment, expense entry)
 - Phase 4: Dashboard & Reports (six reports, Profit & Loss)
-- Phase 5: Testing & Handover (worked §4.1 scenario, backup/restore, user guide)
+- Phase 5: Testing & Handover (worked §4.1 scenario, user guide)
