@@ -7,13 +7,16 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { appendRow, readTable, updateRow, writeTable } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { getOrganizationId } from "@/lib/db";
 import { parseAmountInput } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
 import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
 const done = (message: string): ActionState => ({ ok: true, message });
+
+const NO_ORG = "No organization linked to this account. Link your login in Supabase first.";
 
 function partyFields(formData: FormData) {
   return {
@@ -37,7 +40,12 @@ export async function addPartyAction(
     return fail("Opening balance must be a valid amount (0 or more).");
   }
 
-  await appendRow("parties", {
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("parties").insert({
+    organization_id: orgId,
     name: f.name,
     phone: f.phone,
     address: f.address,
@@ -46,6 +54,7 @@ export async function addPartyAction(
     notes: f.notes,
     is_active: true,
   });
+  if (error) return fail(error.message);
 
   revalidatePath("/parties");
   revalidatePath("/sales/new");
@@ -63,15 +72,26 @@ export async function quickAddPartyAction(
   if (f.openingBalance === null) {
     return { ok: false, message: "Opening balance must be a valid amount (0 or more).", partyId: null };
   }
-  const party = await appendRow("parties", {
-    name: f.name,
-    phone: f.phone,
-    address: f.address,
-    opening_balance: f.openingBalance,
-    city: f.city,
-    notes: f.notes,
-    is_active: true,
-  });
+  const orgId = await getOrganizationId();
+  if (!orgId) return { ok: false, message: NO_ORG, partyId: null };
+  const supabase = await createClient();
+  const { data: party, error } = await supabase
+    .from("parties")
+    .insert({
+      organization_id: orgId,
+      name: f.name,
+      phone: f.phone,
+      address: f.address,
+      opening_balance: f.openingBalance,
+      city: f.city,
+      notes: f.notes,
+      is_active: true,
+    })
+    .select()
+    .single();
+  if (error || !party) {
+    return { ok: false, message: error?.message ?? "Party could not be saved.", partyId: null };
+  }
   revalidatePath("/parties");
   return { ok: true, message: `Party "${f.name}" added.`, partyId: party.id };
 }
@@ -89,15 +109,25 @@ export async function updatePartyAction(
     return fail("Opening balance must be a valid amount (0 or more).");
   }
 
-  const updated = await updateRow("parties", id, {
-    name: f.name,
-    phone: f.phone,
-    address: f.address,
-    opening_balance: f.openingBalance,
-    city: f.city,
-    notes: f.notes,
-  });
-  if (!updated) return fail("Party not found.");
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("parties")
+    .update({
+      name: f.name,
+      phone: f.phone,
+      address: f.address,
+      opening_balance: f.openingBalance,
+      city: f.city,
+      notes: f.notes,
+    })
+    .eq("id", id)
+    .eq("organization_id", orgId)
+    .select()
+    .single();
+  if (error || !updated) return fail("Party not found.");
 
   revalidatePath("/parties");
   revalidatePath(`/parties/${id}`);
@@ -110,19 +140,29 @@ export async function deletePartyAction(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   if (!id) redirect("/parties");
 
-  const [parties, invoices, payments] = await Promise.all([
-    readTable("parties"),
-    readTable("invoices"),
-    readTable("payments"),
-  ]);
-  const party = parties.find((p) => p.id === id);
+  const supabase = await createClient();
+  const { data: party } = await supabase
+    .from("parties")
+    .select("id, name")
+    .eq("id", id)
+    .maybeSingle();
   if (!party) redirect("/parties");
 
-  const hasHistory =
-    invoices.some((i) => i.party_id === id) || payments.some((p) => p.party_id === id);
+  const [{ count: invoiceCount }, { count: paymentCount }] = await Promise.all([
+    supabase.from("invoices").select("id", { count: "exact", head: true }).eq("party_id", id),
+    supabase.from("payments").select("id", { count: "exact", head: true }).eq("party_id", id),
+  ]);
+  const hasHistory = (invoiceCount ?? 0) > 0 || (paymentCount ?? 0) > 0;
   if (hasHistory) {
     // Cannot delete — deactivate instead, and say so plainly.
-    await updateRow("parties", id, { is_active: false });
+    const orgId = await getOrganizationId();
+    if (orgId) {
+      await supabase
+        .from("parties")
+        .update({ is_active: false })
+        .eq("id", id)
+        .eq("organization_id", orgId);
+    }
     redirect(
       `/parties?msg=${encodeURIComponent(
         `Party "${party.name}" has bills or payments, so it cannot be deleted. It was deactivated instead — its bills, payments and ledger stay as they are.`,
@@ -130,10 +170,7 @@ export async function deletePartyAction(formData: FormData): Promise<void> {
     );
   }
 
-  await writeTable(
-    "parties",
-    parties.filter((p) => p.id !== id),
-  );
+  await supabase.from("parties").delete().eq("id", id);
   redirect(`/parties?msg=${encodeURIComponent(`Party "${party.name}" deleted.`)}`);
 }
 
@@ -141,7 +178,14 @@ export async function reactivatePartyAction(formData: FormData): Promise<void> {
   await requireAuth();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await updateRow("parties", id, { is_active: true });
+  const orgId = await getOrganizationId();
+  if (!orgId) return;
+  const supabase = await createClient();
+  await supabase
+    .from("parties")
+    .update({ is_active: true })
+    .eq("id", id)
+    .eq("organization_id", orgId);
   revalidatePath("/parties");
   revalidatePath(`/parties/${id}`);
 }

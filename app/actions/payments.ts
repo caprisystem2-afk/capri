@@ -1,5 +1,5 @@
 // Receive Payment server actions (Brief section 3, module 04).
-// A standalone payment is ONE row in payments.json with invoice_id null.
+// A standalone payment is ONE row in payments with invoice_id null.
 // It reduces the party balance and appears in the Party Ledger
 // automatically, because the ledger is derived from invoices + payments
 // (lib/calc.ts partyLedger). Over-payment is allowed: the balance goes
@@ -11,7 +11,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { appendRow, readTable, writeTable } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { getInvoices, getOrganizationId, getParties, getPayments } from "@/lib/db";
 import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
 import { partyBalance } from "@/lib/calc";
 import { requireAuth } from "@/lib/auth";
@@ -19,6 +20,8 @@ import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
 const done = (message: string): ActionState => ({ ok: true, message });
+
+const NO_ORG = "No organization linked to this account. Link your login in Supabase first.";
 
 function validDate(raw: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
@@ -39,25 +42,31 @@ export async function receivePaymentAction(
   const invoiceId = invoiceIdRaw === "" ? null : invoiceIdRaw;
 
   if (!partyId) return fail("Select a party first.");
-  const parties = await readTable("parties");
+  const parties = await getParties();
   const party = parties.find((p) => p.id === partyId && p.is_active);
   if (!party) return fail("Party not found or deactivated.");
   if (amount === null || amount <= 0) {
     return fail("Amount must be a number more than 0.");
   }
   if (invoiceId) {
-    const invoices = await readTable("invoices");
+    const invoices = await getInvoices();
     const invoice = invoices.find((i) => i.id === invoiceId && i.party_id === partyId);
     if (!invoice) return fail("Linked bill not found for this party.");
   }
 
-  await appendRow("payments", {
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("payments").insert({
+    organization_id: orgId,
     date,
     party_id: partyId,
     invoice_id: invoiceId,
     amount,
     remarks,
   });
+  if (error) return fail(error.message);
 
   const balance = await partyBalance(partyId);
   revalidatePath(`/parties/${partyId}`);
@@ -84,12 +93,12 @@ export async function deletePaymentAction(formData: FormData): Promise<void> {
   const id = String(formData.get("id") ?? "");
   if (!id) redirect("/parties");
 
-  const payments = await readTable("payments");
+  const payments = await getPayments();
   const payment = payments.find((p) => p.id === id);
   if (!payment) redirect("/parties");
 
   if (payment.invoice_id) {
-    const invoices = await readTable("invoices");
+    const invoices = await getInvoices();
     const invoice = invoices.find((i) => i.id === payment.invoice_id);
     redirect(
       `/parties/${payment.party_id}?msg=${encodeURIComponent(
@@ -98,10 +107,8 @@ export async function deletePaymentAction(formData: FormData): Promise<void> {
     );
   }
 
-  await writeTable(
-    "payments",
-    payments.filter((p) => p.id !== id),
-  );
+  const supabase = await createClient();
+  await supabase.from("payments").delete().eq("id", id);
   redirect(
     `/parties/${payment.party_id}?msg=${encodeURIComponent(
       `Payment of ${formatRs(payment.amount)} deleted. The party balance was restored.`,
