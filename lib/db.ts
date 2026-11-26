@@ -1,0 +1,120 @@
+// Server-side typed reads over Supabase — replaces lib/store.ts.
+// Every query runs as the signed-in user through the anon key, so
+// RLS (org_isolation policies) scopes it to the caller's
+// organization automatically: no organization_id filter is needed
+// on reads. Rows come back ordered by created_at, i.e. insertion
+// order, exactly like the old JSON tables.
+// Money is integer paisa, quantities are numbers, dates are
+// YYYY-MM-DD strings — the same shapes as lib/types.ts.
+
+import "server-only";
+import { createClient } from "./supabase/server";
+import type {
+  Expense,
+  ExpenseCategory,
+  Invoice,
+  InvoiceItem,
+  Party,
+  Payment,
+  Product,
+  Settings,
+  StockMovement,
+} from "./types";
+
+async function rows<T>(table: string): Promise<T[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from(table)
+    .select("*")
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as T[];
+}
+
+/** The caller's organization id, from their profiles row. */
+export async function getOrganizationId(): Promise<string | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("organization_id")
+    .eq("id", user.id)
+    .single();
+  if (error || !data) return null;
+  return (data as { organization_id: string | null }).organization_id;
+}
+
+export async function getProducts(): Promise<Product[]> {
+  return rows<Product>("products");
+}
+
+export async function getStockMovements(): Promise<StockMovement[]> {
+  return rows<StockMovement>("stock_movements");
+}
+
+export async function getParties(): Promise<Party[]> {
+  return rows<Party>("parties");
+}
+
+export async function getInvoices(): Promise<Invoice[]> {
+  return rows<Invoice>("invoices");
+}
+
+export async function getInvoiceItems(
+  invoiceId?: string,
+): Promise<InvoiceItem[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("invoice_items")
+    .select("*")
+    .order("created_at", { ascending: true });
+  if (invoiceId) query = query.eq("invoice_id", invoiceId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as InvoiceItem[];
+}
+
+export async function getPayments(): Promise<Payment[]> {
+  return rows<Payment>("payments");
+}
+
+export async function getExpenseCategories(): Promise<ExpenseCategory[]> {
+  return rows<ExpenseCategory>("expense_categories");
+}
+
+export async function getExpenses(): Promise<Expense[]> {
+  return rows<Expense>("expenses");
+}
+
+/** The organization's single settings row; defaults when the
+ *  setup seed has not been run yet (same fallback as the old
+ *  JSON store). */
+export async function getSettings(): Promise<Settings> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("settings")
+    .select("*")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) {
+    return {
+      business_name: "My Trading Business",
+      address: "",
+      phone: "",
+      invoice_prefix: "INV",
+    };
+  }
+  const s = data as unknown as Settings & { last_invoice_no?: number };
+  return {
+    business_name: s.business_name,
+    address: s.address,
+    phone: s.phone,
+    invoice_prefix: s.invoice_prefix,
+    ...(s.last_invoice_no !== undefined
+      ? { last_invoice_no: s.last_invoice_no }
+      : {}),
+  };
+}

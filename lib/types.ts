@@ -128,36 +128,3 @@ export interface Settings {
   last_invoice_no?: number;
 }
 
-export interface Session {
-  /** Random token stored in the session cookie. */
-  token: string;
-  /** ISO date-time when the session expires (24h after login). */
-  expires_at: string;
-  created_at: string;
-}
-
-/** All JSON tables kept under data/. */
-export type TableName =
-  | "products"
-  | "stock_movements"
-  | "parties"
-  | "invoices"
-  | "invoice_items"
-  | "payments"
-  | "expense_categories"
-  | "expenses"
-  | "settings"
-  | "sessions";
-
-export type TableData = {
-  products: Product[];
-  stock_movements: StockMovement[];
-  parties: Party[];
-  invoices: Invoice[];
-  invoice_items: InvoiceItem[];
-  payments: Payment[];
-  expense_categories: ExpenseCategory[];
-  expenses: Expense[];
-  settings: Settings;
-  sessions: Session[];
-};
