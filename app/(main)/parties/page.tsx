@@ -47,6 +47,14 @@ export default async function PartiesPage({
   return (
     <div>
       <h1 className="text-2xl font-bold text-black">Parties</h1>
+      <p className="mt-2 text-sm">
+        <Link
+          href="/payments/new"
+          className="rounded bg-[#166534] px-3 py-2 text-sm font-semibold text-white hover:bg-[#14532d]"
+        >
+          Receive Payment
+        </Link>
+      </p>
 
       {msg && (
         <p className="mt-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
@@ -109,7 +117,9 @@ export default async function PartiesPage({
                       <td className="py-2 pr-3">{p.phone || "—"}</td>
                       <td className="py-2 pr-3">{formatRs(t.totalBills)}</td>
                       <td className="py-2 pr-3">{formatRs(t.paymentsReceived)}</td>
-                      <td className="py-2 pr-3 font-semibold text-black">{formatRs(t.balance)}</td>
+                      <td className="py-2 pr-3 font-semibold text-black">
+                        {t.balance < 0 ? `Credit ${formatRs(-t.balance)}` : formatRs(t.balance)}
+                      </td>
                       <td className="py-2 pr-3">
                         <div className="flex gap-2">
                           <Link
