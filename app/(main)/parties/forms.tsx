@@ -7,8 +7,8 @@ import { useActionState } from "react";
 import {
   addPartyAction,
   updatePartyAction,
-  type ActionState,
 } from "@/app/actions/parties";
+import type { ActionState } from "@/app/actions/products";
 import type { Party } from "@/lib/types";
 
 const initialState: ActionState = { ok: false, message: "" };
