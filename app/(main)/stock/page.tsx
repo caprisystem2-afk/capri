@@ -32,7 +32,7 @@ export default async function StockPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const { q } = await searchParams();
+  const { q } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
 
   const [products, movements] = await Promise.all([

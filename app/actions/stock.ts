@@ -26,7 +26,7 @@ export async function stockInAction(
   await requireAuth();
   const date = validDate(String(formData.get("date") ?? "").trim());
   const productId = String(formData.get("product_id") ?? "");
-  const qty = parseQtyInput(formData.get("quantity"));
+  const qty = parseQtyInput(String(formData.get("quantity") ?? ""));
   const rateRaw = String(formData.get("purchase_rate") ?? "").trim();
   const remarks = String(formData.get("remarks") ?? "").trim();
 

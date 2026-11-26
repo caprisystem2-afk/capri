@@ -24,9 +24,9 @@ export async function addProductAction(
   const name = String(formData.get("name") ?? "").trim();
   const unit = String(formData.get("unit") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim();
-  const purchaseRate = parseAmountInput(formData.get("purchase_rate"));
-  const saleRate = parseAmountInput(formData.get("sale_rate"));
-  const openingStock = parseQtyInput(formData.get("opening_stock") ?? "0");
+  const purchaseRate = parseAmountInput(String(formData.get("purchase_rate") ?? ""));
+  const saleRate = parseAmountInput(String(formData.get("sale_rate") ?? ""));
+  const openingStock = parseQtyInput(String(formData.get("opening_stock") ?? "0"));
   const lowStockRaw = String(formData.get("low_stock_level") ?? "").trim();
   const lowStock = lowStockRaw === "" ? null : parseQtyInput(lowStockRaw);
 
@@ -78,8 +78,8 @@ export async function updateProductAction(
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const unit = String(formData.get("unit") ?? "").trim();
-  const purchaseRate = parseAmountInput(formData.get("purchase_rate"));
-  const saleRate = parseAmountInput(formData.get("sale_rate"));
+  const purchaseRate = parseAmountInput(String(formData.get("purchase_rate") ?? ""));
+  const saleRate = parseAmountInput(String(formData.get("sale_rate") ?? ""));
   const lowStockRaw = String(formData.get("low_stock_level") ?? "").trim();
   const lowStock = lowStockRaw === "" ? null : parseQtyInput(lowStockRaw);
 
