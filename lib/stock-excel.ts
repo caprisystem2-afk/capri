@@ -211,10 +211,12 @@ export function validateImportRow(
   if (openingStock === null) {
     return fail("Opening stock must be a number, 0 or more.");
   }
+  // Blank means "no level" (null), which is valid — so an invalid
+  // number is detected by re-checking blankness, not by null alone.
   const lowStockLevel = isBlank(lowCell)
     ? null
     : parseQtyInput(lowCell as string | number);
-  if (lowStockLevel === null) {
+  if (!isBlank(lowCell) && lowStockLevel === null) {
     return fail("Low stock level must be a number, 0 or more, or blank.");
   }
 
