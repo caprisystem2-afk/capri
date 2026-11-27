@@ -43,14 +43,14 @@ export default async function InvoicePage({
   return (
     <div>
       <p className="text-sm print:hidden">
-        <Link href="/sales" className="text-[#0061bf] underline">
+        <Link href="/sales" className="text-[#023f30] underline">
           ← Back to Sales &amp; Billing
         </Link>
       </p>
 
-      <div className="mx-auto mt-4 max-w-3xl rounded border border-[#dbeafe] bg-white p-6">
+      <div className="mx-auto mt-4 max-w-3xl rounded border border-[#cfe3d8] bg-white p-6">
         {/* Business header */}
-        <div className="border-b-2 border-[#0061bf] pb-4 text-center">
+        <div className="border-b-2 border-[#023f30] pb-4 text-center">
           <h1 className="text-2xl font-bold text-black">{settings.business_name}</h1>
           {settings.address && <p className="mt-1 text-sm text-gray-700">{settings.address}</p>}
           {settings.phone && <p className="text-sm text-gray-700">Phone: {settings.phone}</p>}

@@ -33,7 +33,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -44,9 +44,9 @@ function Section({
 }
 
 const filterInputCls =
-  "rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0061bf]";
+  "rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]";
 const filterBtnCls =
-  "rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061bf]";
+  "rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]";
 
 function validDate(raw: string | undefined, fallback: string): string {
   return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : fallback;
@@ -252,7 +252,7 @@ export default async function ExpensesPage({
             {categories.map((c) => (
               <div
                 key={c.id}
-                className={`flex flex-wrap items-center gap-3 rounded border border-[#dbeafe] p-3 ${!c.is_active ? "opacity-60" : ""}`}
+                className={`flex flex-wrap items-center gap-3 rounded border border-[#cfe3d8] p-3 ${!c.is_active ? "opacity-60" : ""}`}
               >
                 <span className="min-w-0 flex-1 text-sm font-semibold text-black">{c.name}</span>
                 <RenameCategoryModal category={c} />

@@ -17,7 +17,7 @@ export function ReportHeader({
         <h1 className="text-2xl font-bold text-black">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-gray-600">{subtitle}</p>}
         <p className="mt-1 text-sm print:hidden">
-          <Link href="/reports" className="text-[#0061bf] underline">
+          <Link href="/reports" className="text-[#023f30] underline">
             ← All reports
           </Link>
         </p>

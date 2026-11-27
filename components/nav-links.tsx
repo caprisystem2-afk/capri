@@ -32,8 +32,8 @@ export function NavLinks() {
             aria-current={active ? "page" : undefined}
             className={`rounded px-3 py-2 text-sm ${
               active
-                ? "bg-[#0061bf] font-semibold text-white"
-                : "text-[#dbeafe] hover:bg-[#005299]"
+                ? "bg-[#0b6e4f] font-semibold text-white"
+                : "text-[#d1e7dd] hover:bg-[#0a5c45]"
             }`}
           >
             {item.label}

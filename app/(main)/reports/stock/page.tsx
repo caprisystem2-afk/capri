@@ -59,11 +59,11 @@ export default async function StockReportPage({
       </form>
 
       {shown.length === 0 ? (
-        <p className="mt-4 rounded border border-[#dbeafe] bg-white px-4 py-3 text-sm text-gray-700">
+        <p className="mt-4 rounded border border-[#cfe3d8] bg-white px-4 py-3 text-sm text-gray-700">
           {query === "" ? "No products yet." : "No products match this search."}
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-[#dbeafe] bg-white p-5">
+        <div className="mt-4 overflow-x-auto rounded border border-[#cfe3d8] bg-white p-5">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>

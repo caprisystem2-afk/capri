@@ -86,11 +86,11 @@ export default async function PaymentsReportPage({
       </form>
 
       {shown.length === 0 ? (
-        <p className="mt-4 rounded border border-[#dbeafe] bg-white px-4 py-3 text-sm text-gray-700">
+        <p className="mt-4 rounded border border-[#cfe3d8] bg-white px-4 py-3 text-sm text-gray-700">
           No payments in this date range.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-[#dbeafe] bg-white p-5">
+        <div className="mt-4 overflow-x-auto rounded border border-[#cfe3d8] bg-white p-5">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>
@@ -111,7 +111,7 @@ export default async function PaymentsReportPage({
                     {p.invoice_id && invoiceNo.get(p.invoice_id) ? (
                       <Link
                         href={`/sales/${p.invoice_id}`}
-                        className="text-[#0061bf] underline"
+                        className="text-[#023f30] underline"
                       >
                         {invoiceNo.get(p.invoice_id)}
                       </Link>

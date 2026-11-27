@@ -21,9 +21,9 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     // column below the width of its fixed-size controls (search input,
     // file input, paid-amount input) and causes horizontal overflow.
     <div className="flex min-h-screen flex-col md:flex-row">
-      {/* Left sidebar — deep blue, flat */}
-      <aside className="w-full shrink-0 bg-[#004086] text-white md:w-56">
-        <div className="border-b border-[#005299] px-5 py-4">
+      {/* Left sidebar — deep green, flat */}
+      <aside className="w-full shrink-0 bg-[#023f30] text-white md:w-56">
+        <div className="border-b border-[#0a5c45] px-5 py-4">
           <Image
             src="/logo.png"
             alt="Capri logo"
@@ -33,19 +33,19 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             priority
           />
           <p className="mt-2 text-lg font-bold leading-tight">{settings.business_name}</p>
-          <p className="text-xs text-[#bfdbfe]">Trading &amp; Stock</p>
+          <p className="text-xs text-[#a8d5c2]">Trading &amp; Stock</p>
         </div>
         <NavLinks />
       </aside>
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[#dbeafe] bg-white px-6 py-3">
+        <header className="flex items-center justify-between border-b border-[#cfe3d8] bg-white px-6 py-3">
           <span className="text-base font-semibold text-black">{settings.business_name}</span>
           <form action={logoutAction}>
             <button
               type="submit"
-              className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061bf]"
+              className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]"
             >
               Logout
             </button>

@@ -24,7 +24,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -82,11 +82,11 @@ export default async function PartiesPage({
             name="q"
             defaultValue={q ?? ""}
             placeholder="Search name, phone or city…"
-            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0061bf]"
+            className="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
           />
           <button
             type="submit"
-            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061bf]"
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]"
           >
             Search
           </button>
@@ -124,7 +124,7 @@ export default async function PartiesPage({
                   return (
                     <tr key={p.id} className={`${rowCls} ${!p.is_active ? "opacity-60" : ""}`}>
                       <td className="py-2 pr-3 font-semibold text-black">
-                        <Link href={`/parties/${p.id}`} className="text-[#0061bf] underline">
+                        <Link href={`/parties/${p.id}`} className="text-[#023f30] underline">
                           {p.name}
                         </Link>
                         {p.city ? ` (${p.city})` : ""}

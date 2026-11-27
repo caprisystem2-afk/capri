@@ -9,7 +9,7 @@ export function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299]"
+      className="rounded bg-[#023f30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#023629]"
     >
       Print Bill
     </button>

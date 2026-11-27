@@ -10,8 +10,8 @@ export default function LoginPage() {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f1f6fa] px-4">
-      <div className="w-full max-w-sm rounded border border-[#dbeafe] bg-white p-6">
+    <div className="flex min-h-screen items-center justify-center bg-[#f0f7f3] px-4">
+      <div className="w-full max-w-sm rounded border border-[#cfe3d8] bg-white p-6">
         <Image
           src="/logo.png"
           alt="Capri logo"
@@ -37,7 +37,7 @@ export default function LoginPage() {
               name="email"
               required
               autoComplete="username"
-              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0061bf]"
+              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
@@ -47,13 +47,13 @@ export default function LoginPage() {
               name="password"
               required
               autoComplete="current-password"
-              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0061bf]"
+              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
             />
           </label>
           <button
             type="submit"
             disabled={pending}
-            className="mt-1 rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061bf] disabled:opacity-60"
+            className="mt-1 rounded bg-[#023f30] px-4 py-2 text-sm font-semibold text-white hover:bg-[#023629] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30] disabled:opacity-60"
           >
             {pending ? "Logging in…" : "Login"}
           </button>
