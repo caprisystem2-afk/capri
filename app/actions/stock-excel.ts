@@ -14,6 +14,7 @@ import { requireAuth } from "@/lib/auth";
 import {
   MAX_IMPORT_FILE_BYTES,
   MAX_IMPORT_ROWS,
+  buildImportResult,
   findMatchingProduct,
   parseImportWorkbook,
   validateImportRows,
@@ -142,19 +143,9 @@ export async function importStockExcelAction(
     dirty = true;
   }
 
-  const skipped = errors.length;
   if (created > 0 || updated > 0) {
     revalidatePath("/stock");
     revalidatePath("/");
   }
-  return {
-    ok: true,
-    message:
-      `Import finished: ${created} created, ${updated} updated, ` +
-      `${skipped} skipped.`,
-    created,
-    updated,
-    skipped,
-    errors,
-  };
+  return buildImportResult(created, updated, errors);
 }

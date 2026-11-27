@@ -249,6 +249,50 @@ export function validateImportRows(rawRows: RawImportRow[]): {
   return { valid, errors };
 }
 
+/**
+ * Build the import result from the apply counts. A file where every
+ * row failed is a failed import, not a success — even though the
+ * file itself parsed fine. A file with no bad rows at all (including
+ * one where nothing was applied because there was nothing to apply)
+ * is still a success.
+ */
+export function buildImportResult(
+  created: number,
+  updated: number,
+  errors: ImportRowError[],
+): {
+  ok: boolean;
+  message: string;
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: ImportRowError[];
+} {
+  const skipped = errors.length;
+  if (created === 0 && updated === 0 && skipped > 0) {
+    return {
+      ok: false,
+      message:
+        `Nothing imported — all ${skipped} ${skipped === 1 ? "row" : "rows"} ` +
+        "had errors. Fix them and try again.",
+      created,
+      updated,
+      skipped,
+      errors,
+    };
+  }
+  return {
+    ok: true,
+    message:
+      `Import finished: ${created} created, ${updated} updated, ` +
+      `${skipped} skipped.`,
+    created,
+    updated,
+    skipped,
+    errors,
+  };
+}
+
 // ---- Import: matching ----
 
 /**
