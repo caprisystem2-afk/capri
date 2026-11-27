@@ -29,7 +29,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             alt="Capri logo"
             width={457}
             height={311}
-            className="h-auto w-40"
+            className="h-auto w-28"
             priority
           />
           <p className="mt-2 text-lg font-bold leading-tight">{settings.business_name}</p>

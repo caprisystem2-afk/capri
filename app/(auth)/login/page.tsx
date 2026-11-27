@@ -17,7 +17,7 @@ export default function LoginPage() {
           alt="Capri logo"
           width={457}
           height={311}
-          className="mx-auto h-auto w-48"
+          className="mx-auto h-auto w-36"
           priority
         />
         <h1 className="mt-4 text-center text-xl font-bold text-black">Login</h1>
