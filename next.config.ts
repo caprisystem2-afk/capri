@@ -6,6 +6,14 @@ const nextConfig: NextConfig = {
      Components on, every cookies() read would need a Suspense boundary
      and instant-navigation validation. Pages opt into fresh data with
      `export const dynamic = "force-dynamic"` instead. */
+  experimental: {
+    serverActions: {
+      // Stock Excel import accepts files up to 5 MB; the default
+      // Server Action body limit is 1 MB. 6 MB leaves room for the
+      // multipart overhead around a 5 MB file.
+      bodySizeLimit: "6mb",
+    },
+  },
   turbopack: {
     rules: {
       "*.css": {
