@@ -8,10 +8,15 @@
 import { useActionState, useEffect, useState } from "react";
 import { addProductAction, updateProductAction, type ActionState } from "@/app/actions/products";
 import { adjustStockAction, stockInAction } from "@/app/actions/stock";
+import {
+  importStockExcelAction,
+  type ImportStockResult,
+} from "@/app/actions/stock-excel";
+import { MAX_IMPORT_ROWS } from "@/lib/stock-excel";
 import { todayISO } from "@/lib/money";
 import type { Product } from "@/lib/types";
 import { Modal } from "@/components/modal";
-import { btnPrimary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
+import { btnPrimary, btnSecondary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
 
@@ -253,6 +258,110 @@ export function EditProductForm({ product, onSuccess }: { product: Product; onSu
         <Message state={state} />
       </div>
     </form>
+  );
+}
+
+const initialImportState: ImportStockResult = {
+  ok: false,
+  message: "",
+  created: 0,
+  updated: 0,
+  skipped: 0,
+  errors: [],
+};
+
+export function ImportExcelForm() {
+  const [state, formAction, pending] = useActionState(
+    importStockExcelAction,
+    initialImportState,
+  );
+  return (
+    <form action={formAction} className="flex flex-col gap-3">
+      <p className="text-sm text-gray-600">
+        Import products from an Excel file.{" "}
+        <a href="/api/stock/export" className="font-semibold text-black underline">
+          Download template
+        </a>{" "}
+        (the Export Excel file — on an empty system it has headings only).
+      </p>
+      <ul className="list-disc pl-5 text-sm text-gray-600">
+        <li>
+          A row updates an existing product when its Code matches a
+          product&apos;s code. When the Code is blank, it matches by product
+          name (exact name, upper/lower case does not matter). Otherwise a
+          new product is created.
+        </li>
+        <li>
+          An update changes name, unit, purchase rate, sale rate and
+          low-stock level only. It never changes opening stock or stock
+          history.
+        </li>
+        <li>
+          For a new product, Opening Stock is added as opening stock, the
+          same as Add Product. Available Qty is ignored on import — stock
+          only changes through Stock In and Adjust Stock.
+        </li>
+        <li>
+          Rates are in rupees. A blank purchase or sale rate means 0, a
+          blank opening stock means 0, a blank low-stock level means no
+          level.
+        </li>
+        <li>
+          Files over 5 MB, or with more than {MAX_IMPORT_ROWS.toLocaleString("en-US")}{" "}
+          product rows, are rejected. A row with a mistake is skipped and
+          listed below; the rest still import.
+        </li>
+      </ul>
+      <label className={labelCls}>
+        Excel file (.xlsx or .xls) *
+        <input
+          name="file"
+          type="file"
+          accept=".xlsx,.xls"
+          required
+          className={inputCls}
+        />
+      </label>
+      <div>
+        <button type="submit" disabled={pending} className={btnPrimary}>
+          {pending ? "Importing…" : "Import"}
+        </button>
+      </div>
+      {state.message && (
+        <div
+          className={`rounded border px-3 py-2 text-sm ${
+            state.ok
+              ? "border-green-300 bg-green-50 text-green-900"
+              : "border-red-300 bg-red-50 text-red-800"
+          }`}
+        >
+          <p>{state.message}</p>
+          {state.errors.length > 0 && (
+            <ul className="mt-2 max-h-48 list-disc overflow-y-auto pl-5">
+              {state.errors.map((e, i) => (
+                <li key={`${e.row}-${i}`}>
+                  Row {e.row} — {e.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function ImportExcelModal() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnSecondary}>
+        Import Excel
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Import Excel">
+        <ImportExcelForm />
+      </Modal>
+    </>
   );
 }
 

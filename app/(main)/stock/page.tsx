@@ -6,8 +6,8 @@ import { getProducts, getStockMovements } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { availableStockMap, stockValue } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
-import { AddProductModal, AdjustStockModal, EditProductModal, StockInModal } from "./forms";
-import { btnSecondarySm } from "@/components/form-styles";
+import { AddProductModal, AdjustStockModal, EditProductModal, ImportExcelModal, StockInModal } from "./forms";
+import { btnSecondary, btnSecondarySm } from "@/components/form-styles";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 import type { MovementType } from "@/lib/types";
 
@@ -84,6 +84,10 @@ export default async function StockPage({
         <h1 className="text-2xl font-bold text-black">Stock</h1>
         <div className="flex flex-wrap gap-2">
           <AddProductModal />
+          <a href="/api/stock/export" className={btnSecondary}>
+            Export Excel
+          </a>
+          <ImportExcelModal />
           {activeProducts.length > 0 && (
             <>
               <StockInModal products={activeProducts} />
