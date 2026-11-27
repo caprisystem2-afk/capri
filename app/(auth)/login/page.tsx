@@ -21,7 +21,7 @@ export default function LoginPage() {
           priority
         />
         <h1 className="mt-4 text-center text-xl font-bold text-black">Login</h1>
-        <p className="mt-1 text-center text-sm text-gray-600">Trading &amp; Stock Management</p>
+        <p className="mt-1 text-center text-xs text-gray-600">Trading &amp; Stock Management</p>
 
         {state.message && (
           <p className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -37,7 +37,7 @@ export default function LoginPage() {
               name="email"
               required
               autoComplete="username"
-              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
+              className="rounded border border-gray-300 px-3 py-1.5 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
@@ -47,7 +47,7 @@ export default function LoginPage() {
               name="password"
               required
               autoComplete="current-password"
-              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
+              className="rounded border border-gray-300 px-3 py-1.5 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]"
             />
           </label>
           <button
