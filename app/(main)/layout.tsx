@@ -27,8 +27,8 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           <Image
             src="/logo.png"
             alt="Capri logo"
-            width={512}
-            height={351}
+            width={457}
+            height={311}
             className="h-auto w-40"
             priority
           />

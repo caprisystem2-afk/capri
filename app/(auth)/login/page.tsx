@@ -15,8 +15,8 @@ export default function LoginPage() {
         <Image
           src="/logo.png"
           alt="Capri logo"
-          width={512}
-          height={351}
+          width={457}
+          height={311}
           className="mx-auto h-auto w-48"
           priority
         />
