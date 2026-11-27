@@ -230,7 +230,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
                 className={inputCls}
               />
             </label>
-            <div className="flex items-end">
+            <div className="flex items-end justify-end">
               <button type="button" onClick={handleQuickAdd} disabled={quickPending} className={btnPrimary}>
                 {quickPending ? "Adding…" : "Add Party"}
               </button>

@@ -63,7 +63,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
           bill numbers.
         </span>
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end">
         <button type="submit" disabled={pending} className={btnCls}>
           {pending ? "Saving…" : "Save Settings"}
         </button>

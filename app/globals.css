@@ -25,6 +25,11 @@ body {
   body {
     background: #ffffff;
   }
+  thead,
+  th,
+  table {
+    background: transparent !important;
+  }
   main {
     padding: 0 !important;
   }

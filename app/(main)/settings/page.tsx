@@ -53,7 +53,7 @@ export default async function SettingsPage() {
           </a>
         </p>
 
-        <h3 className="mt-6 text-sm font-bold text-black">Restore Backup</h3>
+        <h3 className="mt-3 text-sm font-bold text-black">Restore Backup</h3>
         <p className="mt-1 text-sm text-gray-700">
           Replaces all current data with the data in a backup file downloaded from this app.
         </p>

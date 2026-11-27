@@ -85,7 +85,7 @@ export default async function InvoicePage({
         </div>
 
         {/* Items */}
-        <div className="mt-5 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>
@@ -116,7 +116,7 @@ export default async function InvoicePage({
         </div>
 
         {/* Balance block */}
-        <div className="ml-auto mt-5 w-full max-w-xs text-sm">
+        <div className="ml-auto mt-3 w-full max-w-xs text-sm">
           <div className="flex justify-between border-b border-gray-200 py-1">
             <span>Previous Balance</span>
             <span className="font-semibold text-black">{formatRs(invoice.previous_balance)}</span>
