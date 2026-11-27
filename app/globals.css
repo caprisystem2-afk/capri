@@ -3,7 +3,7 @@
 /* Flat, plain look (per the brief and the user's standing UI taste):
    flat colours, no gradients, no glassmorphism, nothing AI-generated.
    Green-white theme: pale green-white page, white cards with pale-green
-   borders, primary deep green #023f30, deep-green sidebar #023f30.
+   borders, primary deep green #023f30, deep-green header #023f30.
    Light theme only — no dark mode. */
 body {
   background: #f0f7f3;
@@ -11,12 +11,19 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Header nav row: scrolls on narrow screens with no visible scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* A4 bill/report printing (Brief section 3, modules 03 and 06): hide
-   the sidebar, top bar and all on-screen controls (filter forms,
+   the header and all on-screen controls (filter forms,
    buttons); the bill or report prints on a clean white page. Table
    rows are kept whole so a row is never split across pages. */
 @media print {
-  aside,
   header,
   form,
   button {

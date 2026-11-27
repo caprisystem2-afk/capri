@@ -16,14 +16,14 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   const settings = await getSettings();
 
   return (
-    // Sidebar on the left at desktop widths; stacked as a top bar on
-    // narrow screens, so the 224px sidebar never squeezes the content
-    // column below the width of its fixed-size controls (search input,
-    // file input, paid-amount input) and causes horizontal overflow.
-    <div className="flex min-h-screen flex-col md:flex-row">
-      {/* Left sidebar — deep green, flat */}
-      <aside className="w-full shrink-0 bg-[#023f30] text-white md:w-56">
-        <div className="border-b border-[#0a5c45] px-5 py-4">
+    // Header navigation (top bar) instead of a left sidebar: logo and
+    // business name on the left, the route links in one row that never
+    // wraps (scrolls with a hidden scrollbar on narrow screens), Logout
+    // on the right.
+    <div className="flex min-h-screen flex-col">
+      {/* Top header — deep green, flat */}
+      <header className="flex shrink-0 items-center gap-4 bg-[#023f30] px-5 py-3 text-white">
+        <div className="flex shrink-0 items-center gap-3">
           <Image
             src="/logo.png"
             alt="Capri logo"
@@ -32,27 +32,22 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             className="h-auto w-11"
             priority
           />
-          <p className="mt-2 text-lg font-bold leading-tight">{settings.business_name}</p>
-          <p className="text-xs text-[#a8d5c2]">Trading &amp; Stock</p>
+          <div className="leading-tight">
+            <p className="text-base font-bold">{settings.business_name}</p>
+            <p className="text-xs text-[#a8d5c2]">Trading &amp; Stock</p>
+          </div>
         </div>
         <NavLinks />
-      </aside>
-
-      {/* Main column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[#cfe3d8] bg-white px-6 py-3">
-          <span className="text-base font-semibold text-black">{settings.business_name}</span>
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]"
-            >
-              Logout
-            </button>
-          </form>
-        </header>
-        <main className="flex-1 p-6">{children}</main>
-      </div>
+        <form action={logoutAction} className="shrink-0">
+          <button
+            type="submit"
+            className="rounded border border-[#0a5c45] bg-[#023f30] px-3 py-1.5 text-sm text-white hover:bg-[#0a5c45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            Logout
+          </button>
+        </form>
+      </header>
+      <main className="flex-1 p-6">{children}</main>
     </div>
   );
 }
