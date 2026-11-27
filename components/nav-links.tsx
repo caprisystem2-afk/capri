@@ -11,6 +11,7 @@ import { usePathname } from "next/navigation";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
+  { href: "/chat", label: "Chatbot" },
   { href: "/stock", label: "Stock" },
   { href: "/sales", label: "Sales & Billing" },
   { href: "/parties", label: "Parties" },

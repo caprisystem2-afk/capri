@@ -4,6 +4,7 @@ import { isLoggedIn } from "@/lib/auth";
 import { getSettings } from "@/lib/db";
 import { logoutAction } from "@/app/actions/auth";
 import { NavLinks } from "@/components/nav-links";
+import { ChatFab } from "@/components/chat-fab";
 
 // Every protected page re-reads live data on each request.
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
         </form>
       </header>
       <main className="flex-1 p-6">{children}</main>
+      <ChatFab />
     </div>
   );
 }
