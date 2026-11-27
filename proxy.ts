@@ -16,5 +16,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Skip Next.js internals and static assets so CSS/JS/images always load.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // The public logo files must be listed here too: otherwise the auth
+  // redirect turns /logo.png into a 307 and next/image fails to load it.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo.png|icon.png|opengraph-image.png).*)"],
 };
