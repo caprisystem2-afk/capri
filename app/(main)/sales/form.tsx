@@ -164,7 +164,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       <input type="hidden" name="items_json" value={itemsJson} />
 
       {/* Header: invoice no., date, party */}
-      <section className="rounded border border-gray-300 bg-white p-5">
+      <section className="rounded border border-[#dbeafe] bg-white p-5">
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={labelCls}>
             Invoice No. (auto)
@@ -202,7 +202,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
             <button
               type="button"
               onClick={() => setShowQuickAdd((v) => !v)}
-              className="self-start text-xs font-semibold text-[#166534] underline"
+              className="self-start text-xs font-semibold text-[#0061bf] underline"
             >
               {showQuickAdd ? "Hide add party" : "+ Add new party"}
             </button>
@@ -210,7 +210,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
         </div>
 
         {showQuickAdd && (
-          <div className="mt-4 grid grid-cols-1 gap-3 rounded border border-gray-200 bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded border border-[#dbeafe] bg-[#eff6ff] p-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className={labelCls}>
               Party Name *
               <input value={quickName} onChange={(e) => setQuickName(e.target.value)} className={inputCls} placeholder="e.g. Ali Traders" />
@@ -241,14 +241,14 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Items grid */}
-      <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+      <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
         <h2 className="text-lg font-bold text-black">Items</h2>
         <div className="mt-3 flex flex-col gap-3">
           {rows.map((row, i) => {
             const p = productById.get(row.productId);
             const available = row.productId ? (data.stock[row.productId] ?? 0) : null;
             return (
-              <div key={row.key} className="grid grid-cols-1 gap-2 rounded border border-gray-200 p-3 sm:grid-cols-12 sm:items-end">
+              <div key={row.key} className="grid grid-cols-1 gap-2 rounded border border-[#dbeafe] p-3 sm:grid-cols-12 sm:items-end">
                 <label className={`${labelCls} sm:col-span-4`}>
                   Product *
                   <select
@@ -336,7 +336,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Totals */}
-      <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+      <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
         <h2 className="text-lg font-bold text-black">Totals</h2>
         <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
           <div className="flex justify-between border-b border-gray-100 py-1">

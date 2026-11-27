@@ -25,7 +25,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+    <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -75,7 +75,7 @@ export default async function PartyDetailPage({
   return (
     <div>
       <p className="text-sm">
-        <Link href="/parties" className="text-[#166534] underline">
+        <Link href="/parties" className="text-[#0061bf] underline">
           ← Back to Parties
         </Link>
       </p>
@@ -113,19 +113,19 @@ export default async function PartyDetailPage({
           </div>
         </dl>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-          <div className="rounded border border-gray-200 p-3">
+          <div className="rounded border border-[#dbeafe] p-3">
             <p className="font-semibold text-black">Previous (Opening) Balance</p>
             <p className="mt-1 text-lg font-bold text-black">{formatRs(party.opening_balance)}</p>
           </div>
-          <div className="rounded border border-gray-200 p-3">
+          <div className="rounded border border-[#dbeafe] p-3">
             <p className="font-semibold text-black">Total Bills</p>
             <p className="mt-1 text-lg font-bold text-black">{formatRs(totals.totalBills)}</p>
           </div>
-          <div className="rounded border border-gray-200 p-3">
+          <div className="rounded border border-[#dbeafe] p-3">
             <p className="font-semibold text-black">Payments Received</p>
             <p className="mt-1 text-lg font-bold text-black">{formatRs(totals.paymentsReceived)}</p>
           </div>
-          <div className="rounded border border-gray-200 p-3">
+          <div className="rounded border border-[#dbeafe] p-3">
             <p className="font-semibold text-black">Remaining Balance</p>
             <p className="mt-1 text-lg font-bold text-black">
               <BalanceText balance={balance} />
@@ -170,7 +170,7 @@ export default async function PartyDetailPage({
                       {pay.invoice_id ? (
                         <Link
                           href={`/sales/${pay.invoice_id}`}
-                          className="text-[#166534] underline"
+                          className="text-[#0061bf] underline"
                         >
                           Bill {invoiceNoById.get(pay.invoice_id) ?? ""}
                         </Link>

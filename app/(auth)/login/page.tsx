@@ -10,8 +10,8 @@ export default function LoginPage() {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f3f4f6] px-4">
-      <div className="w-full max-w-sm rounded border border-gray-300 bg-white p-6">
+    <div className="flex min-h-screen items-center justify-center bg-[#f1f6fa] px-4">
+      <div className="w-full max-w-sm rounded border border-[#dbeafe] bg-white p-6">
         <Image
           src="/logo.png"
           alt="Capri logo"
@@ -53,7 +53,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={pending}
-            className="mt-1 rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60"
+            className="mt-1 rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299] disabled:opacity-60"
           >
             {pending ? "Logging in…" : "Login"}
           </button>

@@ -16,7 +16,7 @@ const initialState: ActionState = { ok: false, message: "" };
 const inputCls = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
 const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
 const btnCls =
-  "rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d] disabled:opacity-60";
+  "rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299] disabled:opacity-60";
 
 function Message({ state }: { state: ActionState }) {
   if (!state.message) return null;

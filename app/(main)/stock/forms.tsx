@@ -279,7 +279,7 @@ export function ImportExcelForm() {
     <form action={formAction} className="flex flex-col gap-3">
       <p className="text-sm text-gray-600">
         Import products from an Excel file.{" "}
-        <a href="/api/stock/export" className="font-semibold text-black underline">
+        <a href="/api/stock/export" className="font-semibold text-[#0061bf] underline">
           Download template
         </a>{" "}
         (the Export Excel file — on an empty system it has headings only).

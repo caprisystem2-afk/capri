@@ -53,9 +53,9 @@ export default function ReportsPage() {
           <Link
             key={r.href}
             href={r.href}
-            className="rounded border border-gray-300 bg-white p-5 hover:border-[#166534]"
+            className="rounded border border-[#dbeafe] bg-white p-5 hover:border-[#0061bf]"
           >
-            <h2 className="text-lg font-bold text-[#166534]">{r.title}</h2>
+            <h2 className="text-lg font-bold text-[#0061bf]">{r.title}</h2>
             <p className="mt-1 text-sm text-gray-600">{r.desc}</p>
           </Link>
         ))}

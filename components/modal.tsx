@@ -1,6 +1,6 @@
 // Shared Modal — the only modal in the app. Plain React + Tailwind,
 // no dependencies. Flat styling to match the rest of the app: white
-// panel, gray border, subtle shadow only. No gradients, no glass.
+// panel, light-blue border, subtle shadow only. No gradients, no glass.
 //
 // Closes on Escape and on backdrop click, focuses the panel on open,
 // locks body scroll while open, and unmounts its children when closed
@@ -101,15 +101,15 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`my-4 w-full ${SIZES[size]} rounded border border-gray-300 bg-white shadow-lg focus:outline-none sm:my-0`}
+        className={`my-4 w-full ${SIZES[size]} rounded border border-[#dbeafe] bg-white shadow-lg focus:outline-none sm:my-0`}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-[#dbeafe] px-5 py-3">
           <h2 className="text-lg font-bold text-black">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded border border-gray-300 bg-white px-2 py-1 text-sm font-semibold text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#166534]"
+            className="rounded border border-gray-300 bg-white px-2 py-1 text-sm font-semibold text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061bf]"
           >
             ✕
           </button>

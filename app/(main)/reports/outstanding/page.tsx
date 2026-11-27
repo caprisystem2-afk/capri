@@ -80,11 +80,11 @@ export default async function OutstandingReportPage({
       </form>
 
       {shown.length === 0 ? (
-        <p className="mt-4 rounded border border-gray-300 bg-white px-4 py-3 text-sm text-gray-700">
+        <p className="mt-4 rounded border border-[#dbeafe] bg-white px-4 py-3 text-sm text-gray-700">
           No parties match this filter.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
+        <div className="mt-4 overflow-x-auto rounded border border-[#dbeafe] bg-white p-5">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>
@@ -98,7 +98,7 @@ export default async function OutstandingReportPage({
               {shown.map((r) => (
                 <tr key={r.party.id} className={rowCls}>
                   <td className="py-2 pr-3">
-                    <Link href={`/parties/${r.party.id}`} className="text-[#166534] underline">
+                    <Link href={`/parties/${r.party.id}`} className="text-[#0061bf] underline">
                       {r.party.name}
                     </Link>
                   </td>

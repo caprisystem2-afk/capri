@@ -2,9 +2,11 @@
 
 /* Flat, plain look (per the brief and the user's standing UI taste):
    flat colours, no gradients, no glassmorphism, nothing AI-generated.
+   Blue-white theme: light-blue page, white cards with light-blue
+   borders, primary blue #0061bf, deep-blue sidebar #004086.
    Light theme only — no dark mode. */
 body {
-  background: #f3f4f6;
+  background: #f1f6fa;
   color: #111827;
   font-family: Arial, Helvetica, sans-serif;
 }

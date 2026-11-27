@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-6 rounded border border-gray-300 bg-white p-5">
+    <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
       <h2 className="text-lg font-bold text-black">{title}</h2>
       {children}
     </section>
@@ -45,7 +45,7 @@ export default async function SettingsPage() {
         <p className="mt-3">
           <a
             href="/api/backup"
-            className="rounded bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532d]"
+            className="rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299]"
           >
             Download Backup
           </a>

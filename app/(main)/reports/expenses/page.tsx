@@ -83,11 +83,11 @@ export default async function ExpensesReportPage({
       </form>
 
       {shown.length === 0 ? (
-        <p className="mt-4 rounded border border-gray-300 bg-white px-4 py-3 text-sm text-gray-700">
+        <p className="mt-4 rounded border border-[#dbeafe] bg-white px-4 py-3 text-sm text-gray-700">
           No expenses in this date range.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
+        <div className="mt-4 overflow-x-auto rounded border border-[#dbeafe] bg-white p-5">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>

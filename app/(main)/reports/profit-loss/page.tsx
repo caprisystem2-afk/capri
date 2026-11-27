@@ -65,7 +65,7 @@ export default async function ProfitLossReportPage({
         </button>
       </form>
 
-      <div className="mt-4 max-w-2xl overflow-x-auto rounded border border-gray-300 bg-white p-5">
+      <div className="mt-4 max-w-2xl overflow-x-auto rounded border border-[#dbeafe] bg-white p-5">
         <table className={tableCls}>
           <tbody>
             {rows.map((r) => (

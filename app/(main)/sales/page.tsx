@@ -75,14 +75,14 @@ export default async function SalesPage({
       )}
 
       {sorted.length === 0 ? (
-        <div className="mt-4 rounded border border-gray-300 bg-white p-5">
+        <div className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
           <p className="text-sm text-gray-700">No bills yet.</p>
           <div className="mt-3">
             <NewBillModal data={billData} />
           </div>
         </div>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-gray-300 bg-white p-5">
+        <div className="mt-4 overflow-x-auto rounded border border-[#dbeafe] bg-white p-5">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>
@@ -98,7 +98,7 @@ export default async function SalesPage({
               {sorted.map((inv) => (
                 <tr key={inv.id} className={rowCls}>
                   <td className="py-2 pr-3 font-semibold">
-                    <Link href={`/sales/${inv.id}`} className="text-[#166534] underline">
+                    <Link href={`/sales/${inv.id}`} className="text-[#0061bf] underline">
                       {inv.invoice_no}
                     </Link>
                   </td>
