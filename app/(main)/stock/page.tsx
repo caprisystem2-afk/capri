@@ -30,7 +30,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
+    <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -220,9 +220,9 @@ export default async function StockPage({
             {products.map((p) => (
               <li
                 key={p.id}
-                className={`flex flex-wrap items-center gap-3 border-b border-gray-200 pb-4 ${!p.is_active ? "opacity-60" : ""}`}
+                className={`flex flex-wrap items-center gap-3 border-b border-gray-200 pb-4 last:border-b-0 last:pb-0 ${!p.is_active ? "opacity-60" : ""}`}
               >
-                <span className="text-sm font-semibold text-black">
+                <span className="min-w-0 flex-1 text-sm font-semibold text-black">
                   {p.name}
                   {p.code ? ` (${p.code})` : ""}
                   {!p.is_active ? <span className="ml-2 font-normal text-gray-500">Deactivated</span> : ""}

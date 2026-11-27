@@ -77,7 +77,7 @@ export function AddPartyForm({ onSuccess }: { onSuccess?: () => void }) {
   return (
     <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <PartyFields />
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Party"}
         </button>
@@ -98,7 +98,7 @@ export function EditPartyForm({ party, onSuccess }: { party: Party; onSuccess?: 
     <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={party.id} />
       <PartyFields party={party} />
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Save Changes"}
         </button>

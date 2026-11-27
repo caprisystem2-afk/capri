@@ -25,7 +25,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
+    <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -79,7 +79,7 @@ export default async function PartyDetailPage({
           ← Back to Parties
         </Link>
       </p>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-black">
           {party.name}
           {!party.is_active ? <span className="ml-2 text-base font-normal text-gray-500">(Deactivated)</span> : ""}

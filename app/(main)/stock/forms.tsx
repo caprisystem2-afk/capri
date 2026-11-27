@@ -75,7 +75,7 @@ export function AddProductForm({ onSuccess }: { onSuccess?: () => void }) {
         Low-Stock Level
         <input name="low_stock_level" type="number" min="0" step="any" className={inputCls} placeholder="Optional" />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Product"}
         </button>
@@ -130,7 +130,7 @@ export function StockInForm({ products, onSuccess }: { products: Product[]; onSu
         Remarks
         <input name="remarks" className={inputCls} placeholder="Optional" />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Stock"}
         </button>
@@ -181,7 +181,7 @@ export function AdjustStockForm({ products, onSuccess }: { products: Product[]; 
         Reason *
         <input name="reason" required className={inputCls} placeholder="e.g. Damaged goods" />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Adjust Stock"}
         </button>
@@ -249,7 +249,7 @@ export function EditProductForm({ product, onSuccess }: { product: Product; onSu
           className={inputCls}
         />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Save Changes"}
         </button>
@@ -322,7 +322,7 @@ export function ImportExcelForm() {
           className={inputCls}
         />
       </label>
-      <div>
+      <div className="flex justify-end">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Importing…" : "Import"}
         </button>

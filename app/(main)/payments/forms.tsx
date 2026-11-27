@@ -91,7 +91,7 @@ export function ReceivePaymentForm({
         Remarks
         <input name="remarks" className={inputCls} placeholder="Optional" />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Receive Payment"}
         </button>

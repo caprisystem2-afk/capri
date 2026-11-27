@@ -68,7 +68,7 @@ export default async function DashboardPage() {
         </p>
       )}
 
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card
           title="Total Stock"
           big={`${totalQty.toLocaleString("en-US")} items`}

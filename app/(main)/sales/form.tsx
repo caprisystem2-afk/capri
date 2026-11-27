@@ -159,7 +159,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
   );
 
   return (
-    <form action={formAction} className="mt-4">
+    <form action={formAction}>
       <input type="hidden" name="party_id" value={partyId} />
       <input type="hidden" name="items_json" value={itemsJson} />
 
@@ -241,7 +241,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Items grid */}
-      <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
+      <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
         <h2 className="text-lg font-bold text-black">Items</h2>
         <div className="mt-3 flex flex-col gap-3">
           {rows.map((row, i) => {
@@ -336,7 +336,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Totals */}
-      <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
+      <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
         <h2 className="text-lg font-bold text-black">Totals</h2>
         <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
           <div className="flex justify-between border-b border-gray-100 py-1">
@@ -386,7 +386,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Actions */}
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap justify-end gap-3">
         <button type="submit" name="intent" value="save" disabled={pending || hasStockError} className={btnPrimary}>
           {pending ? "Saving…" : "Save"}
         </button>

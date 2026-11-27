@@ -33,7 +33,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded border border-[#dbeafe] bg-white p-5">
+    <section className="mt-4 rounded border border-[#dbeafe] bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -248,13 +248,13 @@ export default async function ExpensesPage({
             </div>
           </div>
         ) : (
-          <div className="mt-4 flex flex-col gap-3">
+          <div className="mt-3 flex flex-col gap-3">
             {categories.map((c) => (
               <div
                 key={c.id}
                 className={`flex flex-wrap items-center gap-3 rounded border border-[#dbeafe] p-3 ${!c.is_active ? "opacity-60" : ""}`}
               >
-                <span className="text-sm font-semibold text-black">{c.name}</span>
+                <span className="min-w-0 flex-1 text-sm font-semibold text-black">{c.name}</span>
                 <RenameCategoryModal category={c} />
                 {!c.is_active && (
                   <span className="text-xs text-gray-500">Deactivated</span>

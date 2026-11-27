@@ -88,7 +88,7 @@ export function AddExpenseForm({
         Description
         <input name="description" className={inputCls} placeholder="Optional" />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Expense"}
         </button>
@@ -140,7 +140,7 @@ export function EditExpenseForm({
         Description
         <input name="description" defaultValue={expense.description} className={inputCls} />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Save Changes"}
         </button>
@@ -186,7 +186,7 @@ export function AddCategoryForm({ onSuccess }: { onSuccess?: () => void }) {
         New Category Name *
         <input name="name" required className={inputCls} placeholder="e.g. Stationery" />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Add Category"}
         </button>
@@ -223,7 +223,7 @@ export function RenameCategoryForm({
           aria-label="Category name"
         />
       </label>
-      <div className="flex items-end">
+      <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
           {pending ? "Saving…" : "Rename"}
         </button>

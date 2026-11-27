@@ -20,8 +20,8 @@ export default function LoginPage() {
           className="mx-auto h-auto w-48"
           priority
         />
-        <h1 className="mt-4 text-xl font-bold text-black">Login</h1>
-        <p className="mt-1 text-sm text-gray-600">Trading &amp; Stock Management</p>
+        <h1 className="mt-4 text-center text-xl font-bold text-black">Login</h1>
+        <p className="mt-1 text-center text-sm text-gray-600">Trading &amp; Stock Management</p>
 
         {state.message && (
           <p className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -37,7 +37,7 @@ export default function LoginPage() {
               name="email"
               required
               autoComplete="username"
-              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black"
+              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0061bf]"
             />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold text-black">
@@ -47,13 +47,13 @@ export default function LoginPage() {
               name="password"
               required
               autoComplete="current-password"
-              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black"
+              className="rounded border border-gray-300 px-3 py-2 text-sm font-normal text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0061bf]"
             />
           </label>
           <button
             type="submit"
             disabled={pending}
-            className="mt-1 rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299] disabled:opacity-60"
+            className="mt-1 rounded bg-[#0061bf] px-4 py-2 text-sm font-semibold text-white hover:bg-[#005299] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0061bf] disabled:opacity-60"
           >
             {pending ? "Logging in…" : "Login"}
           </button>

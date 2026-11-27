@@ -48,7 +48,7 @@ export default function ReportsPage() {
         calculated on sales value, not on cash received.
       </p>
 
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {REPORTS.map((r) => (
           <Link
             key={r.href}
