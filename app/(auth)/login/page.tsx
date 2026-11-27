@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useActionState } from "react";
 import { loginAction, type LoginState } from "@/app/actions/auth";
 
@@ -11,7 +12,15 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#f3f4f6] px-4">
       <div className="w-full max-w-sm rounded border border-gray-300 bg-white p-6">
-        <h1 className="text-xl font-bold text-black">Login</h1>
+        <Image
+          src="/logo.png"
+          alt="Capri logo"
+          width={512}
+          height={351}
+          className="mx-auto h-auto w-48"
+          priority
+        />
+        <h1 className="mt-4 text-xl font-bold text-black">Login</h1>
         <p className="mt-1 text-sm text-gray-600">Trading &amp; Stock Management</p>
 
         {state.message && (

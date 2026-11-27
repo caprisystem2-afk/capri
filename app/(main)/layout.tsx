@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import { isLoggedIn } from "@/lib/auth";
 import { getSettings } from "@/lib/db";
 import { logoutAction } from "@/app/actions/auth";
@@ -23,7 +24,15 @@ export default async function MainLayout({ children }: { children: React.ReactNo
       {/* Left sidebar — dark, flat */}
       <aside className="w-full shrink-0 bg-[#1f2937] text-white md:w-56">
         <div className="border-b border-gray-700 px-4 py-4">
-          <p className="text-lg font-bold leading-tight">{settings.business_name}</p>
+          <Image
+            src="/logo.png"
+            alt="Capri logo"
+            width={512}
+            height={351}
+            className="h-auto w-40"
+            priority
+          />
+          <p className="mt-2 text-lg font-bold leading-tight">{settings.business_name}</p>
           <p className="text-xs text-gray-400">Trading &amp; Stock</p>
         </div>
         <NavLinks />
