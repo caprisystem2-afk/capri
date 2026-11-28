@@ -1,10 +1,10 @@
 // Stock Excel export + import — pure logic only (no DB, no request
-// code), so it is unit-testable without Supabase.
-// Money in the file is in RUPEES; money in the app is integer paisa
-// (Rs. 150 = 15000). See lib/money.ts.
+// code), so it is unit-testable without Supabase. There are no money
+// columns any more: products carry no rates, so the file holds code,
+// name, unit, quantities and the low-stock level only.
 
 import * as XLSX from "xlsx";
-import { parseAmountInput, parseQtyInput, toPaisa } from "./money";
+import { parseQtyInput } from "./money";
 import type { Product } from "./types";
 
 /** The one sheet in every stock export / import file. */
@@ -12,6 +12,20 @@ export const STOCK_EXCEL_SHEET_NAME = "Products";
 
 /** Column headings, in order. The export IS the import template. */
 export const STOCK_EXCEL_HEADERS = [
+  "Code",
+  "Name",
+  "Unit",
+  "Available Qty",
+  "Opening Stock",
+  "Low Stock Level",
+] as const;
+
+/**
+ * Headings of files exported before the rate columns were removed.
+ * Import still accepts them: the Purchase / Sale Rate columns are
+ * ignored, never read and never written.
+ */
+export const LEGACY_STOCK_EXCEL_HEADERS = [
   "Code",
   "Name",
   "Unit",
@@ -28,23 +42,13 @@ export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 /** Most data rows (not counting the header) one import accepts. */
 export const MAX_IMPORT_ROWS = 1000;
 
-/** Integer paisa -> rupees for the sheet (15000 -> 150). */
-export function paisaToRupees(paisa: number): number {
-  return paisa / 100;
-}
-
-/** Rupees from the sheet -> integer paisa, exactly rounded. */
-export function rupeesToPaisa(rupees: number): number {
-  return toPaisa(rupees);
-}
-
 // ---- Export ----
 
 /**
  * Export rows as an array of arrays: the header row first, then one
- * row per product. Rates are numbers in RUPEES, quantities are
- * numbers; Available Qty comes from the same stock map the Stock
- * page uses.
+ * row per product. Quantities are numbers; Available Qty comes from
+ * the same stock map the Stock page uses. Products carry no rates
+ * any more, so there are no rate columns.
  */
 export function buildExportRows(
   products: Product[],
@@ -56,8 +60,6 @@ export function buildExportRows(
       p.code,
       p.name,
       p.unit,
-      paisaToRupees(p.purchase_rate),
-      paisaToRupees(p.sale_rate),
       stockMap.get(p.id) ?? 0,
       p.opening_stock,
       p.low_stock_level ?? null,
@@ -83,7 +85,9 @@ export function buildExportWorkbook(
 export interface RawImportRow {
   /** Excel row number, so errors point at the right row. */
   rowNumber: number;
-  /** Cell values in column order (8 columns; extra columns ignored). */
+  /** Cell values in STOCK_EXCEL_HEADERS order (6 columns). Old
+   *  files are normalised to this order on parse (rate columns
+   *  dropped); extra columns ignored. */
   values: unknown[];
 }
 
@@ -94,12 +98,22 @@ export interface ParsedImportFile {
 }
 
 const EXPECTED_HEADER = "The first row must be the column headings: " +
-  STOCK_EXCEL_HEADERS.join(", ") + ".";
+  STOCK_EXCEL_HEADERS.join(", ") + "." +
+  " (Files exported before the rate columns were removed are still accepted.)";
+
+function headerMatches(header: string[], expected: readonly string[]): boolean {
+  return (
+    header.length === expected.length &&
+    expected.every((h, i) => header[i] === h.toLowerCase())
+  );
+}
 
 /**
  * Read the first sheet of an .xlsx/.xls file into raw rows.
  * Fully empty rows are ignored; every other row keeps its Excel row
- * number so errors can name it.
+ * number so errors can name it. Both the current headings and the
+ * old headings (with Purchase / Sale Rate columns) are accepted;
+ * old rows are normalised to the current column order, rates dropped.
  */
 export function parseImportWorkbook(
   data: ArrayBuffer | Uint8Array,
@@ -118,19 +132,29 @@ export function parseImportWorkbook(
     return { rows: [], headerError: "The file is empty. " + EXPECTED_HEADER };
   }
 
-  const header = aoa[0].slice(0, STOCK_EXCEL_HEADERS.length).map((cell) =>
-    cellToString(cell).trim().toLowerCase(),
+  const headerCells = aoa[0].map((cell) => cellToString(cell).trim().toLowerCase());
+  // Legacy first: its first six cells never match the current
+  // headings (position 3 is a rate column there). Extra columns
+  // past the headings are ignored, as before.
+  const isLegacy = headerMatches(
+    headerCells.slice(0, LEGACY_STOCK_EXCEL_HEADERS.length),
+    LEGACY_STOCK_EXCEL_HEADERS,
   );
-  const headerOk =
-    header.length === STOCK_EXCEL_HEADERS.length &&
-    STOCK_EXCEL_HEADERS.every(
-      (h, i) => header[i] === h.toLowerCase(),
+  const isCurrent =
+    !isLegacy &&
+    headerMatches(
+      headerCells.slice(0, STOCK_EXCEL_HEADERS.length),
+      STOCK_EXCEL_HEADERS,
     );
-  if (!headerOk) return { rows: [], headerError: EXPECTED_HEADER };
+  if (!isCurrent && !isLegacy) return { rows: [], headerError: EXPECTED_HEADER };
 
   const rows: RawImportRow[] = [];
   for (let i = 1; i < aoa.length; i++) {
-    const values = aoa[i].slice(0, STOCK_EXCEL_HEADERS.length);
+    // Legacy rows: drop the two rate columns (positions 3 and 4)
+    // so every row below is in current column order.
+    const values = isLegacy
+      ? [aoa[i][0], aoa[i][1], aoa[i][2], aoa[i][5], aoa[i][6], aoa[i][7]]
+      : aoa[i].slice(0, STOCK_EXCEL_HEADERS.length);
     if (values.every((v) => v === null || v === undefined || String(v).trim() === "")) {
       continue;
     }
@@ -147,10 +171,6 @@ export interface ValidatedImportRow {
   code: string;
   name: string;
   unit: string;
-  /** Purchase rate, integer paisa. */
-  purchaseRatePaisa: number;
-  /** Sale rate, integer paisa. */
-  saleRatePaisa: number;
   openingStock: number;
   lowStockLevel: number | null;
 }
@@ -171,12 +191,11 @@ function isBlank(value: unknown): boolean {
 
 /**
  * Validate one row. Column order follows the export:
- * Code, Name, Unit, Purchase Rate (Rs), Sale Rate (Rs),
- * Available Qty (ignored on import — stock is never typed over),
- * Opening Stock, Low Stock Level.
- * Money is in rupees; blank rates/opening stock mean 0, blank low
- * stock level means "no level". Returns the error instead of
- * throwing, so one bad row never aborts the whole import.
+ * Code, Name, Unit, Available Qty (ignored on import — stock is
+ * never typed over), Opening Stock, Low Stock Level.
+ * A blank opening stock means 0, a blank low-stock level means
+ * "no level". Returns the error instead of throwing, so one bad
+ * row never aborts the whole import.
  */
 export function validateImportRow(
   raw: RawImportRow,
@@ -184,7 +203,7 @@ export function validateImportRow(
   const fail = (reason: string): { error: ImportRowError } => ({
     error: { row: raw.rowNumber, reason },
   });
-  const [codeCell, nameCell, unitCell, purchaseCell, saleCell, , openingCell, lowCell] =
+  const [codeCell, nameCell, unitCell, , openingCell, lowCell] =
     raw.values;
 
   const code = cellToString(codeCell).trim();
@@ -193,18 +212,6 @@ export function validateImportRow(
   if (!name) return fail("Name is required.");
   if (!unit) return fail("Unit is required.");
 
-  const purchaseRatePaisa = isBlank(purchaseCell)
-    ? 0
-    : parseAmountInput(purchaseCell as string | number);
-  if (purchaseRatePaisa === null) {
-    return fail("Purchase rate must be a number, 0 or more.");
-  }
-  const saleRatePaisa = isBlank(saleCell)
-    ? 0
-    : parseAmountInput(saleCell as string | number);
-  if (saleRatePaisa === null) {
-    return fail("Sale rate must be a number, 0 or more.");
-  }
   const openingStock = isBlank(openingCell)
     ? 0
     : parseQtyInput(openingCell as string | number);
@@ -226,8 +233,6 @@ export function validateImportRow(
       code,
       name,
       unit,
-      purchaseRatePaisa,
-      saleRatePaisa,
       openingStock,
       lowStockLevel,
     },

@@ -58,8 +58,6 @@ function toCreateForm(row: ValidatedImportRow): FormData {
   form.set("name", row.name);
   form.set("unit", row.unit);
   form.set("code", row.code);
-  form.set("purchase_rate", String(row.purchaseRatePaisa / 100));
-  form.set("sale_rate", String(row.saleRatePaisa / 100));
   form.set("opening_stock", String(row.openingStock));
   form.set(
     "low_stock_level",
@@ -73,8 +71,6 @@ function toUpdateForm(row: ValidatedImportRow, id: string): FormData {
   form.set("id", id);
   form.set("name", row.name);
   form.set("unit", row.unit);
-  form.set("purchase_rate", String(row.purchaseRatePaisa / 100));
-  form.set("sale_rate", String(row.saleRatePaisa / 100));
   form.set(
     "low_stock_level",
     row.lowStockLevel === null ? "" : String(row.lowStockLevel),
