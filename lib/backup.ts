@@ -5,11 +5,16 @@
 // This module is pure (no imports) so the format check can be tested
 // on its own: validateBackup() rejects anything that is not one of our
 // exports, and a rejected file writes nothing.
+// Version 2 adds the vendors and vendor_payments tables. Version 1
+// backups (without those tables) still restore: the missing vendor
+// tables are treated as empty, never a failure.
 
 export const BACKUP_FORMAT = "trading-stock-backup";
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
+/** Oldest backup version this app still restores. */
+export const BACKUP_VERSION_MIN = 1;
 
-/** The nine tables in a backup, in export order. */
+/** The eleven tables in a backup, in export order. */
 export const BACKUP_TABLES = [
   "products",
   "stock_movements",
@@ -19,13 +24,24 @@ export const BACKUP_TABLES = [
   "payments",
   "expense_categories",
   "expenses",
+  "vendors",
+  "vendor_payments",
   "settings",
 ] as const;
 
 export type BackupTableName = (typeof BACKUP_TABLES)[number];
 
-/** The eight array tables; settings is a single object. */
+/** The ten array tables; settings is a single object. */
 const ARRAY_TABLES: readonly string[] = BACKUP_TABLES.filter((t) => t !== "settings");
+
+/** Tables that exist only since version 2. A v1 backup has none of
+ *  them, and that is fine — they restore as empty. */
+const V2_TABLES: readonly string[] = ["vendors", "vendor_payments"];
+
+/** Tables every backup version must carry. */
+const REQUIRED_TABLES: readonly string[] = BACKUP_TABLES.filter(
+  (t) => !V2_TABLES.includes(t),
+);
 
 export interface BackupFile {
   format: string;
@@ -55,19 +71,27 @@ export function validateBackup(
       message: "This file is not a Trading & Stock backup (missing or wrong format marker).",
     };
   }
-  if (value.version !== BACKUP_VERSION) {
+  if (value.version !== BACKUP_VERSION && value.version !== BACKUP_VERSION_MIN) {
     return {
       ok: false,
-      message: `This backup is version ${String(value.version)}; this app only restores version ${BACKUP_VERSION} backups.`,
+      message: `This backup is version ${String(value.version)}; this app only restores versions ${BACKUP_VERSION_MIN}–${BACKUP_VERSION} backups.`,
     };
   }
   if (!isRecord(value.data)) {
     return { ok: false, message: "This backup has no data in it." };
   }
   const data = value.data as Record<string, unknown>;
-  for (const table of BACKUP_TABLES) {
+  for (const table of REQUIRED_TABLES) {
     if (!(table in data)) {
       return { ok: false, message: `This backup is missing the "${table}" table.` };
+    }
+  }
+  // Vendor tables are new in v2: a v1 backup has none, and that
+  // restores as empty — never a failure. When present (v2), they
+  // must be proper row lists like every other table.
+  for (const table of V2_TABLES) {
+    if (!(table in data)) {
+      data[table] = [];
     }
   }
   for (const table of ARRAY_TABLES) {

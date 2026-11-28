@@ -4,11 +4,14 @@
 // There is no automatic daily backup — the user downloads a backup
 // from Settings whenever they want one. Data comes from Supabase
 // (lib/db.ts); rows carry organization_id and created_at from
-// Postgres, which is fine — the format stays version 1.
+// Postgres, which is fine — the format is version 2 (vendors and
+// vendor_payments included). Vendors are read unfiltered, so a
+// deactivated vendor is backed up too and comes back on restore.
 
 import { NextResponse } from "next/server";
 import { isLoggedIn } from "@/lib/auth";
 import {
+  getAllVendors,
   getExpenseCategories,
   getExpenses,
   getInvoiceItems,
@@ -18,6 +21,7 @@ import {
   getProducts,
   getSettings,
   getStockMovements,
+  getVendorPayments,
 } from "@/lib/db";
 import { todayISO } from "@/lib/money";
 import { BACKUP_FORMAT, BACKUP_VERSION } from "@/lib/backup";
@@ -36,6 +40,8 @@ export async function GET(): Promise<NextResponse> {
     payments,
     expenseCategories,
     expenses,
+    vendors,
+    vendorPayments,
     settings,
   ] = await Promise.all([
     getProducts(),
@@ -46,6 +52,8 @@ export async function GET(): Promise<NextResponse> {
     getPayments(),
     getExpenseCategories(),
     getExpenses(),
+    getAllVendors(),
+    getVendorPayments(),
     getSettings(),
   ]);
 
@@ -62,6 +70,8 @@ export async function GET(): Promise<NextResponse> {
       payments,
       expense_categories: expenseCategories,
       expenses,
+      vendors,
+      vendor_payments: vendorPayments,
       settings,
     },
   };

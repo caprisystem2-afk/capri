@@ -84,6 +84,15 @@ export async function getVendors(): Promise<Vendor[]> {
   return vendors.filter((v) => v.is_active);
 }
 
+/** Every vendor, active and deactivated. Use this wherever a name
+ *  must still resolve after deactivation — old bills, the Vendors
+ *  list (so a deactivated vendor can be reactivated) and backups,
+ *  which must carry deactivated vendors too. Never use it for the
+ *  New Bill picker: a deactivated vendor stays out of new bills. */
+export async function getAllVendors(): Promise<Vendor[]> {
+  return rows<Vendor>("vendors");
+}
+
 export async function getVendorPayments(): Promise<VendorPayment[]> {
   return rows<VendorPayment>("vendor_payments");
 }

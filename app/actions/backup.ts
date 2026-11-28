@@ -26,9 +26,9 @@ const done = (message: string): ActionState => ({ ok: true, message });
 
 // Deletes first (children before parents), so no foreign key breaks.
 // Vendor payments go first (they reference invoices) and vendors go
-// last (invoices reference them). Vendors and their payments are not
-// in the backup format (v1) yet, so a restore clears them and does
-// not bring them back — that needs a v2 backup format.
+// last (invoices reference them). Since backup format v2, vendors
+// and vendor_payments are IN the backup and come back on restore;
+// a v1 backup restores them as empty (see lib/backup.ts).
 const DELETE_ORDER = [
   "vendor_payments",
   "stock_movements",
@@ -43,15 +43,19 @@ const DELETE_ORDER = [
 ] as const;
 
 // Inserts next (parents before children), so every reference exists.
+// Vendors go before invoices (invoices reference them); vendor
+// payments go last (they reference invoices and vendors).
 const INSERT_ORDER = [
   "expense_categories",
   "products",
   "parties",
+  "vendors",
   "invoices",
   "invoice_items",
   "payments",
   "stock_movements",
   "expenses",
+  "vendor_payments",
 ] as const;
 
 export async function restoreBackupAction(
@@ -122,6 +126,7 @@ export async function restoreBackupAction(
   revalidatePath("/stock");
   revalidatePath("/sales");
   revalidatePath("/parties");
+  revalidatePath("/vendors");
   revalidatePath("/expenses");
   revalidatePath("/settings");
 
