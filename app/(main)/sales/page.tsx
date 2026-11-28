@@ -5,7 +5,7 @@
 // modal lives.
 
 import Link from "next/link";
-import { getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
+import { getInvoices, getParties, getProducts, getSettings, getVendors } from "@/lib/db";
 import { availableStockMap, nextInvoiceNo, partyBalance } from "@/lib/calc";
 import { formatRs } from "@/lib/money";
 import { NewBillModal, type BillFormData } from "./form";
@@ -19,12 +19,13 @@ export default async function SalesPage({
   searchParams: Promise<{ saved?: string; msg?: string }>;
 }) {
   const { saved, msg } = await searchParams;
-  const [invoices, parties, products, settings, stockMap] = await Promise.all([
+  const [invoices, parties, products, settings, stockMap, vendors] = await Promise.all([
     getInvoices(),
     getParties(),
     getProducts(),
     getSettings(),
     availableStockMap(),
+    getVendors(),
   ]);
   const partyName = (id: string) => parties.find((p) => p.id === id)?.name ?? "Unknown party";
 
@@ -54,6 +55,12 @@ export default async function SalesPage({
     stock,
     balances,
     nextInvoiceNo: nextInvoiceNo(settings.invoice_prefix, invoices, settings.last_invoice_no ?? 0),
+    vendors: vendors.map((v) => ({
+      id: v.id,
+      name: v.name,
+      company: v.company_name ?? null,
+      phone: v.phone ?? null,
+    })),
   };
 
   return (

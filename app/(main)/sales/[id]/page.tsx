@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getInvoiceItems, getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
+import { getInvoiceItems, getInvoices, getParties, getProducts, getSettings, getVendors } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { deleteInvoiceAction } from "@/app/actions/invoices";
 import { PrintButton, DeleteBillButton } from "./buttons";
@@ -21,16 +21,20 @@ export default async function InvoicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [invoices, items, products, parties, settings] = await Promise.all([
+  const [invoices, items, products, parties, settings, vendors] = await Promise.all([
     getInvoices(),
     getInvoiceItems(),
     getProducts(),
     getParties(),
     getSettings(),
+    getVendors(),
   ]);
   const invoice = invoices.find((i) => i.id === id);
   if (!invoice) notFound();
   const party = parties.find((p) => p.id === invoice.party_id);
+  const vendor = invoice.vendor_id
+    ? vendors.find((v) => v.id === invoice.vendor_id)
+    : undefined;
   const lines = items.filter((it) => it.invoice_id === id);
   const productName = (pid: string) => {
     const p = products.find((pr) => pr.id === pid);
@@ -81,6 +85,19 @@ export default async function InvoicePage({
               </p>
             )}
             {party?.address && <p>{party.address}</p>}
+            {vendor && (
+              <p>
+                <span className="font-semibold text-black">Vendor: </span>
+                {vendor.name}
+                {invoice.vendor_reference ? ` (Ref: ${invoice.vendor_reference})` : ""}
+              </p>
+            )}
+            {!vendor && invoice.vendor_reference && (
+              <p>
+                <span className="font-semibold text-black">Vendor Ref.: </span>
+                {invoice.vendor_reference}
+              </p>
+            )}
           </div>
         </div>
 
