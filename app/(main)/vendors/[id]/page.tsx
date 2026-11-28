@@ -7,16 +7,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  getAllVendors,
   getInvoiceItems,
   getInvoices,
   getParties,
   getVendorPayments,
-  getVendors,
 } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import {
   DeleteVendorButton,
   EditVendorModal,
+  ReactivateVendorButton,
   VendorRecordPaymentForm,
   VoidVendorPaymentButton,
   BackToVendorsLink,
@@ -47,8 +48,11 @@ export default async function VendorDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  // Every vendor, not just active ones: a deactivated vendor's
+  // detail page must still open (its bills and payment history
+  // stay), with a Reactivate button instead of Delete.
   const [vendors, invoices, items, payments, parties] = await Promise.all([
-    getVendors(),
+    getAllVendors(),
     getInvoices(),
     getInvoiceItems(),
     getVendorPayments(),
@@ -116,7 +120,12 @@ export default async function VendorDetailPage({
     <div>
       <BackToVendorsLink />
 
-      <h1 className="mt-3 text-2xl font-bold text-black">{vendor.name}</h1>
+      <h1 className="mt-3 text-2xl font-bold text-black">
+        {vendor.name}
+        {!vendor.is_active && (
+          <span className="ml-2 text-base font-normal text-gray-500">Deactivated</span>
+        )}
+      </h1>
       <p className="mt-1 text-sm text-gray-600">
         {vendor.company_name ?? "No company name"}
         {vendor.phone ? ` — ${vendor.phone}` : ""}
@@ -142,7 +151,11 @@ export default async function VendorDetailPage({
 
       <div className="mt-4 flex gap-2">
         <EditVendorModal vendor={vendor} />
-        <DeleteVendorButton vendor={vendor} />
+        {vendor.is_active ? (
+          <DeleteVendorButton vendor={vendor} />
+        ) : (
+          <ReactivateVendorButton vendor={vendor} />
+        )}
       </div>
 
       <Section title="Bills bought from this vendor">

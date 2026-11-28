@@ -76,9 +76,11 @@ export async function getParties(): Promise<Party[]> {
 }
 
 /** Active vendors only: a deactivated vendor is hidden from the
- *  list, the New Bill picker and its own detail page — deleting a
- *  vendor means "done with this vendor", never deleting history:
- *  old bills keep their vendor_id and the vendor row stays. */
+ *  New Bill picker — deleting a vendor means "done with this
+ *  vendor", never deleting history: old bills keep their vendor_id
+ *  and the vendor row stays. The Vendors list and old bills use
+ *  getAllVendors(), so a deactivated vendor can still be found
+ *  and reactivated. */
 export async function getVendors(): Promise<Vendor[]> {
   const vendors = await rows<Vendor>("vendors");
   return vendors.filter((v) => v.is_active);

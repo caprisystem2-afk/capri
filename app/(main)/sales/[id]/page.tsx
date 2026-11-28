@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getInvoiceItems, getInvoices, getParties, getProducts, getSettings, getVendors } from "@/lib/db";
+import { getAllVendors, getInvoiceItems, getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { deleteInvoiceAction } from "@/app/actions/invoices";
 import { PrintButton, DeleteBillButton } from "./buttons";
@@ -21,13 +21,15 @@ export default async function InvoicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  // Vendors are read unfiltered: a bill keeps showing its
+  // vendor's name even after the vendor is deactivated.
   const [invoices, items, products, parties, settings, vendors] = await Promise.all([
     getInvoices(),
     getInvoiceItems(),
     getProducts(),
     getParties(),
     getSettings(),
-    getVendors(),
+    getAllVendors(),
   ]);
   const invoice = invoices.find((i) => i.id === id);
   if (!invoice) notFound();

@@ -9,10 +9,12 @@
 //   VendorPayment { id, vendor_id, invoice_id, payment_date, amount,
 //     method, reference, note, status: "active" | "voided",
 //     void_reason, created_at }
-//   getVendors(), getVendorPayments()
+//   getVendors() (active only, for the New Bill picker),
+//   getAllVendors() (every vendor, for the list and old bills)
 //   addVendorAction, updateVendorAction, deleteVendorAction,
-//   recordVendorPaymentAction, voidVendorPaymentAction — each
-//   returning { ok, message } like the other actions.
+//   reactivateVendorAction, recordVendorPaymentAction,
+//   voidVendorPaymentAction — each returning { ok, message }
+//   like the other actions (delete / reactivate return void).
 // Shown inside a Modal — see the *Modal launchers at the bottom.
 
 "use client";
@@ -22,6 +24,7 @@ import Link from "next/link";
 import {
   addVendorAction,
   deleteVendorAction,
+  reactivateVendorAction,
   recordVendorPaymentAction,
   updateVendorAction,
   voidVendorPaymentAction,
@@ -140,6 +143,17 @@ export function EditVendorModal({ vendor }: { vendor: Vendor }) {
         <VendorForm vendor={vendor} onSuccess={() => setOpen(false)} />
       </Modal>
     </>
+  );
+}
+
+export function ReactivateVendorButton({ vendor }: { vendor: Vendor }) {
+  return (
+    <form action={reactivateVendorAction}>
+      <input type="hidden" name="id" value={vendor.id} />
+      <button type="submit" className={btnSecondarySm}>
+        Reactivate
+      </button>
+    </form>
   );
 }
 

@@ -5,16 +5,19 @@
 // here from the bills and the active vendor payments.
 
 import Link from "next/link";
-import { getInvoiceItems, getInvoices, getVendorPayments, getVendors } from "@/lib/db";
+import { getAllVendors, getInvoiceItems, getInvoices, getVendorPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
-import { AddVendorModal, DeleteVendorButton, EditVendorModal } from "./forms";
+import { AddVendorModal, DeleteVendorButton, EditVendorModal, ReactivateVendorButton } from "./forms";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
 export default async function VendorsPage() {
+  // Every vendor, active and deactivated: a deactivated vendor
+  // stays on the list (marked Deactivated) so it can be
+  // reactivated. Only active vendors are offered on new bills.
   const [vendors, invoices, items, payments] = await Promise.all([
-    getVendors(),
+    getAllVendors(),
     getInvoices(),
     getInvoiceItems(),
     getVendorPayments(),
@@ -54,7 +57,8 @@ export default async function VendorsPage() {
       <p className="mt-1 text-sm text-gray-600">
         {vendors.length} vendor{vendors.length === 1 ? "" : "s"}. Vendors are the
         suppliers the business buys goods from. Add a vendor here, then link it
-        to a bill from the New Bill form.
+        to a bill from the New Bill form. A deactivated vendor stays here
+        marked Deactivated — reactivate it to use it on new bills again.
       </p>
 
       {vendors.length === 0 ? (
@@ -84,11 +88,14 @@ export default async function VendorsPage() {
                 const totals = totalsByVendor.get(v.id) ?? { cost: 0, paid: 0, records: 0 };
                 const pending = Math.max(0, totals.cost - totals.paid);
                 return (
-                  <tr key={v.id} className={rowCls}>
+                  <tr key={v.id} className={`${rowCls} ${!v.is_active ? "opacity-60" : ""}`}>
                     <td className="py-2 pr-3 font-semibold">
                       <Link href={`/vendors/${v.id}`} className="text-[#023f30] underline">
                         {v.name}
                       </Link>
+                      {!v.is_active && (
+                        <span className="ml-2 font-normal text-gray-500">Deactivated</span>
+                      )}
                     </td>
                     <td className="py-2 pr-3">{v.company_name ?? "—"}</td>
                     <td className="py-2 pr-3">{v.phone ?? "—"}</td>
@@ -99,7 +106,11 @@ export default async function VendorsPage() {
                     <td className="py-2 pr-3">
                       <div className="flex gap-2">
                         <EditVendorModal vendor={v} />
-                        <DeleteVendorButton vendor={v} />
+                        {v.is_active ? (
+                          <DeleteVendorButton vendor={v} />
+                        ) : (
+                          <ReactivateVendorButton vendor={v} />
+                        )}
                       </div>
                     </td>
                   </tr>

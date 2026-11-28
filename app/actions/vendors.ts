@@ -112,9 +112,9 @@ export async function updateVendorAction(
 /**
  * "Delete" deactivates, never hard-deletes: bills already linked to
  * this vendor keep their vendor, and the vendor row stays for old
- * bills and payment history. The vendor disappears from the list,
- * the New Bill picker and its own detail page (getVendors returns
- * active vendors only). There is no reactivate button in the UI.
+ * bills and payment history. The vendor disappears from the New
+ * Bill picker, but stays on the Vendors list marked Deactivated,
+ * where it can be reactivated (reactivateVendorAction).
  */
 export async function deleteVendorAction(formData: FormData): Promise<void> {
   await requireAuth();
@@ -126,6 +126,24 @@ export async function deleteVendorAction(formData: FormData): Promise<void> {
   await supabase
     .from("vendors")
     .update({ is_active: false })
+    .eq("id", id)
+    .eq("organization_id", orgId);
+  revalidateVendorPages(id);
+}
+
+/** Reactivate a deactivated vendor (mirrors the Products
+ *  Deactivate/Reactivate pattern): the vendor comes back to the
+ *  New Bill picker. Old bills linked to it never lost the link. */
+export async function reactivateVendorAction(formData: FormData): Promise<void> {
+  await requireAuth();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const orgId = await getOrganizationId();
+  if (!orgId) return;
+  const supabase = await createClient();
+  await supabase
+    .from("vendors")
+    .update({ is_active: true })
     .eq("id", id)
     .eq("organization_id", orgId);
   revalidateVendorPages(id);
