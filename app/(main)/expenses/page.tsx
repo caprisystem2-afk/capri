@@ -17,6 +17,9 @@ import {
   DeleteExpenseButton,
   EditExpenseModal,
   RenameCategoryModal,
+  categoryChipStyle,
+  categoryTintStyle,
+  type CategoryWithColor,
 } from "./forms";
 import { btnSecondarySm } from "@/components/form-styles";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
@@ -71,7 +74,11 @@ export default async function ExpensesPage({
     getExpenseCategories(),
     getExpenses(),
   ]);
+  // Categories carry a colour once the backend column exists; until
+  // then every colour is undefined and chips render neutral grey.
+  const categoriesWithColor = categories as CategoryWithColor[];
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  const categoryColor = new Map(categoriesWithColor.map((c) => [c.id, c.color ?? null]));
   const activeCategories = categories.filter((c) => c.is_active);
 
   // ---- History filters (default: this month so far). ----
@@ -89,6 +96,12 @@ export default async function ExpensesPage({
       a.date === b.date ? b.created_at.localeCompare(a.created_at) : b.date.localeCompare(a.date),
     );
   const historyTotal = shown.reduce((sum, e) => sum + e.amount, 0);
+  // When a category is clicked (in the list below), the history
+  // shows only that category, tinted in its colour.
+  const activeCategory = categoryFilter
+    ? categoriesWithColor.find((c) => c.id === categoryFilter)
+    : undefined;
+  const activeColor = activeCategory?.color ?? null;
 
   // ---- Daily summary for the selected day (default today). ----
   const day = validDate(params.day, today);
@@ -191,6 +204,16 @@ export default async function ExpensesPage({
         {shown.length === 0 ? (
           <div className="mt-3">
             <p className="text-sm text-gray-600">No expenses match this filter.</p>
+            {activeCategory && (
+              <p className="mt-2 text-sm">
+                <a
+                  href={`/expenses?from=${from}&to=${to}&day=${day}`}
+                  className="font-semibold text-[#023f30] underline"
+                >
+                  Clear filter — show all
+                </a>
+              </p>
+            )}
             {activeCategories.length > 0 && (
               <div className="mt-3">
                 <AddExpenseModal categories={activeCategories} />
@@ -199,6 +222,26 @@ export default async function ExpensesPage({
           </div>
         ) : (
           <div className="mt-3 overflow-x-auto">
+            {activeCategory && (
+              <p className="mb-2 text-sm">
+                Showing only{" "}
+                <span className="inline-flex items-center gap-1.5 font-semibold text-black">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-3.5 w-3.5 rounded-full border border-gray-300"
+                    style={categoryChipStyle(activeColor)}
+                  />
+                  {activeCategory.name}
+                </span>{" "}
+                expenses.{" "}
+                <a
+                  href={`/expenses?from=${from}&to=${to}&day=${day}`}
+                  className="font-semibold text-[#023f30] underline"
+                >
+                  Clear filter — show all
+                </a>
+              </p>
+            )}
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -211,9 +254,31 @@ export default async function ExpensesPage({
               </thead>
               <tbody>
                 {shown.map((e) => (
-                  <tr key={e.id} className={rowCls}>
-                    <td className="py-2 pr-3">{e.date}</td>
-                    <td className="py-2 pr-3">{categoryName.get(e.category_id) ?? "—"}</td>
+                  <tr
+                    key={e.id}
+                    className={rowCls}
+                    style={categoryFilter ? categoryTintStyle(activeColor) : undefined}
+                  >
+                    <td
+                      className="py-2 pr-3"
+                      style={
+                        categoryFilter && activeColor
+                          ? { borderLeft: `4px solid ${activeColor}` }
+                          : undefined
+                      }
+                    >
+                      {e.date}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-gray-300"
+                          style={categoryChipStyle(categoryColor.get(e.category_id))}
+                        />
+                        {categoryName.get(e.category_id) ?? "—"}
+                      </span>
+                    </td>
                     <td className="py-2 pr-3">{e.description || "—"}</td>
                     <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(e.amount)}</td>
                     <td className="py-2 pr-3">
@@ -249,12 +314,25 @@ export default async function ExpensesPage({
           </div>
         ) : (
           <div className="mt-3 flex flex-col gap-3">
-            {categories.map((c) => (
+            {categoriesWithColor.map((c) => (
               <div
                 key={c.id}
                 className={`flex flex-wrap items-center gap-3 rounded border border-[#cfe3d8] p-3 ${!c.is_active ? "opacity-60" : ""}`}
               >
-                <span className="min-w-0 flex-1 text-sm font-semibold text-black">{c.name}</span>
+                {/* Clicking a category filters the Expense History to
+                    it (and tints the rows in its colour). */}
+                <a
+                  href={`/expenses?from=${from}&to=${to}&day=${day}&category=${c.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-black underline-offset-2 hover:underline"
+                  title={`Show only ${c.name} expenses`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-4 w-4 shrink-0 rounded-full border border-gray-300"
+                    style={categoryChipStyle(c.color ?? null)}
+                  />
+                  <span className="min-w-0 truncate">{c.name}</span>
+                </a>
                 <RenameCategoryModal category={c} />
                 {!c.is_active && (
                   <span className="text-xs text-gray-500">Deactivated</span>
