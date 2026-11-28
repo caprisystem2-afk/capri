@@ -34,6 +34,12 @@ export default async function ProfitLossReportPage({
 
   const pl = await profitLoss(from, to);
   const rangeLabel = from === to ? from : `${from} to ${to}`;
+  // Vendor payments in this period. Contract with the backend:
+  // profitLoss() exposes `vendorPayments` and subtracts it in net
+  // — vendor payments count as an expense, the same decision as in
+  // Smart View. Until that lands the line reads Rs. 0.
+  const vendorPayments =
+    (pl as { vendorPayments?: number }).vendorPayments ?? 0;
 
   const rows: { label: string; amount: number; bold?: boolean; note?: string }[] = [
     { label: "Total Sales", amount: pl.sales, note: "Sum of bill totals in this period" },
@@ -44,6 +50,11 @@ export default async function ProfitLossReportPage({
     },
     { label: "Gross Profit", amount: pl.gross, bold: true },
     { label: "Total Expenses", amount: -pl.expenses, note: "All expenses in this period" },
+    {
+      label: "Vendor payments",
+      amount: -vendorPayments,
+      note: "Paid to vendors in this period",
+    },
     { label: "Net Profit", amount: pl.net, bold: true },
   ];
 
