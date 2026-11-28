@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useActionState, useEffect, useState, type CSSProperties } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
   addCategoryAction,
   addExpenseAction,
@@ -19,38 +19,13 @@ import { todayISO } from "@/lib/money";
 import type { Expense, ExpenseCategory } from "@/lib/types";
 import { Modal } from "@/components/modal";
 import { btnDangerSm, btnPrimary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
-
-/** The colour palette for expense categories — the same list the
- *  server action validates. A category with no colour shows a
- *  neutral grey chip and no tint. */
-export const EXPENSE_CATEGORY_COLORS = [
-  { name: "Green", value: "#16a34a" },
-  { name: "Light green", value: "#86efac" },
-  { name: "Yellow", value: "#eab308" },
-  { name: "Red", value: "#dc2626" },
-  { name: "Purple", value: "#9333ea" },
-  { name: "Blue", value: "#2563eb" },
-  { name: "Orange", value: "#ea580c" },
-  { name: "Teal", value: "#0d9488" },
-] as const;
-
-/** An expense category as the server returns it once the colour
- *  column exists — `color` is optional here so this file compiles
- *  before that lands; a missing colour is just grey. */
-export type CategoryWithColor = ExpenseCategory & { color?: string | null };
-
-/** Light tint for a history row of the filtered category: pale
- *  background in the category colour. The coloured left edge is
- *  applied to the row's first cell (see expenses/page.tsx) because
- *  a border on a <tr> does not render with border-collapse. */
-export function categoryTintStyle(color: string | null | undefined): CSSProperties | undefined {
-  if (!color) return undefined;
-  return { backgroundColor: `${color}1a` };
-}
-
-export function categoryChipStyle(color: string | null | undefined): CSSProperties {
-  return { backgroundColor: color ?? "#9ca3af" };
-}
+// Colour helpers live in lib/expense-colors.ts (no client directive) —
+// the server-rendered Expenses page calls them, and a Server Component
+// cannot invoke a function imported from a client module.
+import {
+  EXPENSE_CATEGORY_COLORS,
+  type CategoryWithColor,
+} from "@/lib/expense-colors";
 
 /** A row of colour swatches (radio buttons named "color"), like
  *  WhatsApp Business labels: pick a colour for the category, or

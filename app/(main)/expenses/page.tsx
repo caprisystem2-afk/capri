@@ -17,10 +17,16 @@ import {
   DeleteExpenseButton,
   EditExpenseModal,
   RenameCategoryModal,
+} from "./forms";
+// Colour helpers come from lib, not from ./forms: ./forms is a client
+// module and a Server Component cannot call a function imported from
+// one — that was the live /expenses crash (digest 152886390).
+// Components from ./forms are only rendered, never called.
+import {
   categoryChipStyle,
   categoryTintStyle,
   type CategoryWithColor,
-} from "./forms";
+} from "@/lib/expense-colors";
 import { btnSecondarySm } from "@/components/form-styles";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
