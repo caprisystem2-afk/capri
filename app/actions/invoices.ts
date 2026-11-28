@@ -5,8 +5,9 @@
 // the stock "sale" movements and the payment (when paid > 0). If
 // validation fails, nothing is written at all; if the RPC fails, the
 // transaction rolls everything back — a bill is never half-saved.
-// Rates are snapshotted on invoice_items, so later rate changes never
-// change old invoices.
+// The per-unit purchase value is typed on each bill line and stored
+// as purchase_rate_at_sale, so COGS is exact and later changes never
+// change old invoices. The vendor (if any) is stored on the invoice.
 
 "use server";
 
@@ -15,7 +16,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { formatRs, parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
 import { availableStockMap } from "@/lib/calc";
-import { getParties, getProducts } from "@/lib/db";
+import { getParties, getProducts, getVendors } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import type { ActionState } from "./products";
 
@@ -43,6 +44,7 @@ interface RawItem {
   product_id?: unknown;
   qty?: unknown;
   rate?: unknown;
+  purchase_value?: unknown;
 }
 
 export async function createInvoiceAction(
@@ -54,6 +56,11 @@ export async function createInvoiceAction(
   const partyId = String(formData.get("party_id") ?? "");
   const date = validDate(String(formData.get("date") ?? "").trim());
   const paid = parseAmountInput(String(formData.get("paid_amount") ?? "0"));
+  // Vendor (optional): hidden fields from the bill form.
+  const vendorIdRaw = String(formData.get("vendor_id") ?? "").trim();
+  const vendorId = vendorIdRaw === "" ? null : vendorIdRaw;
+  const vendorReferenceRaw = String(formData.get("vendor_reference") ?? "").trim();
+  const vendorReference = vendorReferenceRaw === "" ? null : vendorReferenceRaw;
 
   let rawItems: RawItem[];
   try {
@@ -65,29 +72,43 @@ export async function createInvoiceAction(
   // ---- Validation, in order. Nothing is written until all of it passes. ----
   // 1. Party must be selected and must exist (active parties only for new bills).
   if (!partyId) return fail("Select a party before saving the bill.");
-  const [parties, products, stockMap] = await Promise.all([
+  const [parties, products, stockMap, vendors] = await Promise.all([
     getParties(),
     getProducts(),
     availableStockMap(),
+    getVendors(),
   ]);
   const party = parties.find((p) => p.id === partyId && p.is_active);
   if (!party) return fail("Selected party not found or deactivated.");
 
-  // 2. At least one product row, each with a real product, qty > 0, rate >= 0.
+  // 1b. A linked vendor must exist and be active.
+  if (vendorId && !vendors.some((v) => v.id === vendorId)) {
+    return fail("Selected vendor not found or deactivated.");
+  }
+
+  // 2. At least one product row, each with a real product, qty > 0,
+  //    rate >= 0 and a per-unit purchase value >= 0 (required on
+  //    every line — it is the line's cost).
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     return fail("Add at least one product to the bill.");
   }
-  const items: { productId: string; qty: number; rate: number }[] = [];
+  const items: { productId: string; qty: number; rate: number; purchaseValue: number }[] = [];
   for (const [i, raw] of rawItems.entries()) {
     const productId = String(raw.product_id ?? "");
     const qty = parseQtyInput(raw.qty as string | number | null | undefined);
     const rate = parseAmountInput(raw.rate as string | number | null | undefined);
+    const purchaseValue = parseAmountInput(
+      raw.purchase_value as string | number | null | undefined,
+    );
     if (!productId) return fail(`Row ${i + 1}: select a product.`);
     const product = products.find((p) => p.id === productId && p.is_active);
     if (!product) return fail(`Row ${i + 1}: product not found or deactivated.`);
     if (qty === null || qty <= 0) return fail(`Row ${i + 1}: quantity must be more than 0.`);
     if (rate === null) return fail(`Row ${i + 1}: rate must be a valid amount (0 or more).`);
-    items.push({ productId, qty, rate });
+    if (purchaseValue === null) {
+      return fail(`Row ${i + 1}: purchase value must be a valid amount (0 or more).`);
+    }
+    items.push({ productId, qty, rate, purchaseValue });
   }
 
   // 3. Stock: never sell more than available (duplicated rows of one
@@ -115,8 +136,15 @@ export async function createInvoiceAction(
   const { data, error } = await supabase.rpc("process_bill", {
     p_party_id: partyId,
     p_date: date,
-    p_items: items.map((it) => ({ product_id: it.productId, qty: it.qty, rate: it.rate })),
+    p_items: items.map((it) => ({
+      product_id: it.productId,
+      qty: it.qty,
+      rate: it.rate,
+      purchase_value: it.purchaseValue,
+    })),
     p_paid: paid,
+    p_vendor_id: vendorId,
+    p_vendor_reference: vendorReference,
   });
   if (error || !data) {
     return fail(error?.message ?? "Bill could not be saved. Please try again.");
@@ -157,6 +185,8 @@ export async function createInvoiceAction(
  *   quantity comes back into available stock;
  * - the payment row linked to this invoice is deleted, so the party
  *   balance goes back up;
+ * - vendor payments against this invoice are deleted too (the bill's
+ *   vendor cost goes away with the bill, so nothing is left owed);
  * - the invoice and its items are deleted.
  * The invoice NUMBER is never reused: the highest number ever issued is
  * remembered in settings (last_invoice_no), so deleting the latest bill
