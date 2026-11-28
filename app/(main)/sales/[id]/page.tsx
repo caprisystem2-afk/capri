@@ -84,7 +84,10 @@ export default async function InvoicePage({
           </div>
         </div>
 
-        {/* Items */}
+        {/* Items — purchase value, line cost and line profit are
+            per bill line: purchase value is the per-unit cost typed
+            on the bill (stored as purchase_rate_at_sale), line cost
+            is qty × purchase value, line profit is line total − cost. */}
         <div className="mt-3 overflow-x-auto">
           <table className={tableCls}>
             <thead>
@@ -92,7 +95,10 @@ export default async function InvoicePage({
                 <th className={thCls}>#</th>
                 <th className={thCls}>Product</th>
                 <th className={thNumCls}>Qty</th>
+                <th className={thNumCls}>Purchase Value</th>
                 <th className={thNumCls}>Rate</th>
+                <th className={thNumCls}>Line Cost</th>
+                <th className={thNumCls}>Line Profit</th>
                 <th className={thNumCls}>Line Total</th>
               </tr>
             </thead>
@@ -105,7 +111,12 @@ export default async function InvoicePage({
                     {productUnit(line.product_id) ? ` (${productUnit(line.product_id)})` : ""}
                   </td>
                   <td className={tdNumCls}>{line.qty.toLocaleString("en-US")}</td>
+                  <td className={tdNumCls}>{formatRs(line.purchase_rate_at_sale)}</td>
                   <td className={tdNumCls}>{formatRs(line.rate)}</td>
+                  <td className={tdNumCls}>{formatRs(line.qty * line.purchase_rate_at_sale)}</td>
+                  <td className={tdNumCls}>
+                    {formatRs(line.line_total - line.qty * line.purchase_rate_at_sale)}
+                  </td>
                   <td className={`${tdNumCls} font-semibold text-black`}>
                     {formatRs(line.line_total)}
                   </td>

@@ -21,7 +21,19 @@ interface Row {
   key: number;
   productId: string;
   qty: string;
+  /** Purchase value per unit (Rs.), typed on the bill. */
+  purchaseValue: string;
+  /** Sale rate per unit (Rs.), typed on the bill. */
   rate: string;
+}
+
+/** A vendor the bill can be linked to. Kept minimal on purpose:
+ *  the form only needs an id and a display name. */
+export interface VendorOption {
+  id: string;
+  name: string;
+  company?: string | null;
+  phone?: string | null;
 }
 
 export interface BillFormData {
@@ -32,6 +44,9 @@ export interface BillFormData {
   /** partyId -> current remaining balance (paisa) */
   balances: Record<string, number>;
   nextInvoiceNo: string;
+  /** Vendors to offer on the bill. Optional: until the backend
+   *  exposes vendors, the bill form just offers "No vendor". */
+  vendors?: VendorOption[];
 }
 
 export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?: () => void }) {
@@ -40,8 +55,10 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
   const [parties, setParties] = useState<Party[]>(data.parties);
   const [partyFilter, setPartyFilter] = useState("");
   const [partyId, setPartyId] = useState("");
-  const [rows, setRows] = useState<Row[]>([{ key: 1, productId: "", qty: "", rate: "" }]);
+  const [rows, setRows] = useState<Row[]>([{ key: 1, productId: "", qty: "", purchaseValue: "", rate: "" }]);
   const [paid, setPaid] = useState("0");
+  const [vendorId, setVendorId] = useState("");
+  const [vendorRef, setVendorRef] = useState("");
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickName, setQuickName] = useState("");
   const [quickPhone, setQuickPhone] = useState("");
@@ -78,12 +95,26 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
     return m;
   }, [data.products]);
 
+  // A row with no product contributes 0 to every total — its
+  // quantity / purchase value / rate inputs are disabled, so the
+  // user cannot type a phantom bill line (video: qty 23 + rate
+  // 6888 with no product showed Rs. 158,424).
   const lineTotals = rows.map((r) => {
+    if (!r.productId) return 0;
     const qty = Number(r.qty);
     const rate = Number(r.rate);
     if (!Number.isFinite(qty) || !Number.isFinite(rate) || qty <= 0 || rate < 0) return 0;
     return Math.round(qty * rate * 100); // paisa
   });
+  const lineCosts = rows.map((r) => {
+    if (!r.productId) return 0;
+    const qty = Number(r.qty);
+    const purchaseValue = Number(r.purchaseValue);
+    if (!Number.isFinite(qty) || !Number.isFinite(purchaseValue) || qty <= 0 || purchaseValue < 0)
+      return 0;
+    return Math.round(qty * purchaseValue * 100); // paisa
+  });
+  const lineProfits = lineTotals.map((total, i) => total - lineCosts[i]);
   const newBill = lineTotals.reduce((s, v) => s + v, 0);
   const previousBalance = partyId ? (data.balances[partyId] ?? 0) : 0;
   const totalBalance = previousBalance + newBill;
@@ -108,12 +139,10 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
   }
 
   function pickProduct(key: number, productId: string) {
-    const p = productById.get(productId);
-    setRow(key, {
-      productId,
-      // Rate defaults to the product's sale rate; the user can edit it.
-      rate: p ? String(p.sale_rate / 100) : "",
-    });
+    // Picking a product only enables the row. Nothing is auto-filled:
+    // products carry no rates any more, so both the purchase value
+    // and the sale rate are typed fresh on every bill.
+    setRow(key, { productId });
   }
 
   async function handleQuickAdd() {
@@ -155,12 +184,19 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
   const itemsJson = JSON.stringify(
     rows
       .filter((r) => r.productId !== "")
-      .map((r) => ({ product_id: r.productId, qty: r.qty, rate: r.rate })),
+      .map((r) => ({
+        product_id: r.productId,
+        qty: r.qty,
+        rate: r.rate,
+        purchase_value: r.purchaseValue,
+      })),
   );
 
   return (
     <form action={formAction}>
       <input type="hidden" name="party_id" value={partyId} />
+      <input type="hidden" name="vendor_id" value={vendorId} />
+      <input type="hidden" name="vendor_reference" value={vendorRef} />
       <input type="hidden" name="items_json" value={itemsJson} />
 
       {/* Header: invoice no., date, party */}
@@ -209,6 +245,36 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
           </div>
         </div>
 
+        {/* Vendor (optional): which supplier this bill's goods were
+            bought from, and the supplier's own reference for it. */}
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className={labelCls}>
+            Vendor (optional)
+            <select
+              value={vendorId}
+              onChange={(e) => setVendorId(e.target.value)}
+              className={inputCls}
+            >
+              <option value="">No vendor</option>
+              {(data.vendors ?? []).map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                  {v.company ? ` — ${v.company}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>
+            Vendor Reference
+            <input
+              value={vendorRef}
+              onChange={(e) => setVendorRef(e.target.value)}
+              className={inputCls}
+              placeholder="Optional — e.g. supplier bill no."
+            />
+          </label>
+        </div>
+
         {showQuickAdd && (
           <div className="mt-4 grid grid-cols-1 gap-3 rounded border border-[#cfe3d8] bg-[#e9f4ec] p-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className={labelCls}>
@@ -247,6 +313,8 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
           {rows.map((row, i) => {
             const p = productById.get(row.productId);
             const available = row.productId ? (data.stock[row.productId] ?? 0) : null;
+            // Until a product is picked, the row takes no input at all.
+            const noProduct = row.productId === "";
             return (
               <div key={row.key} className="grid grid-cols-1 gap-2 rounded border border-[#cfe3d8] p-3 sm:grid-cols-12 sm:items-end">
                 <label className={`${labelCls} sm:col-span-4`}>
@@ -281,35 +349,56 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
                     min="0"
                     step="any"
                     required
+                    disabled={noProduct}
                     value={row.qty}
                     onChange={(e) => setRow(row.key, { qty: e.target.value })}
-                    className={inputCls}
+                    className={`${inputCls} disabled:bg-gray-100 disabled:text-gray-400`}
                     placeholder="0"
                   />
                 </label>
                 <label className={`${labelCls} sm:col-span-2`}>
-                  Rate (Rs.) *
+                  Purchase value (per unit, Rs.) *
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     required
-                    value={row.rate}
-                    onChange={(e) => setRow(row.key, { rate: e.target.value })}
-                    className={inputCls}
+                    disabled={noProduct}
+                    value={row.purchaseValue}
+                    onChange={(e) => setRow(row.key, { purchaseValue: e.target.value })}
+                    className={`${inputCls} disabled:bg-gray-100 disabled:text-gray-400`}
                     placeholder="0"
                   />
                 </label>
-                <div className="sm:col-span-1">
-                  <p className="text-sm font-semibold text-black">Line Total</p>
-                  <p className="mt-2 text-sm font-semibold text-black">{formatRs(lineTotals[i])}</p>
-                </div>
-                <div className="sm:col-span-1">
+                <label className={`${labelCls} sm:col-span-2`}>
+                  Sale rate (per unit, Rs.) *
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    disabled={noProduct}
+                    value={row.rate}
+                    onChange={(e) => setRow(row.key, { rate: e.target.value })}
+                    className={`${inputCls} disabled:bg-gray-100 disabled:text-gray-400`}
+                    placeholder="0"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-gray-100 pt-2 text-sm sm:col-span-12">
+                  <span>
+                    Line total: <span className="font-semibold text-black">{formatRs(lineTotals[i])}</span>
+                  </span>
+                  <span>
+                    Line cost: <span className="font-semibold text-black">{formatRs(lineCosts[i])}</span>
+                  </span>
+                  <span>
+                    Line profit: <span className="font-semibold text-black">{formatRs(lineProfits[i])}</span>
+                  </span>
                   <button
                     type="button"
                     onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}
                     disabled={rows.length === 1}
-                    className="rounded border border-red-300 bg-white px-2 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-40"
+                    className="ml-auto rounded border border-red-300 bg-white px-2 py-1.5 text-xs text-red-700 hover:bg-red-50 disabled:opacity-40"
                   >
                     Remove
                   </button>
@@ -327,7 +416,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
           type="button"
           onClick={() => {
             const key = keyRef.current++;
-            setRows((rs) => [...rs, { key, productId: "", qty: "", rate: "" }]);
+            setRows((rs) => [...rs, { key, productId: "", qty: "", purchaseValue: "", rate: "" }]);
           }}
           className="mt-3 rounded border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-black hover:bg-gray-100"
         >
