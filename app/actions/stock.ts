@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getOrganizationId, getProducts } from "@/lib/db";
-import { parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
+import { parseQtyInput, todayISO } from "@/lib/money";
 import { availableStock } from "@/lib/calc";
 import { requireAuth } from "@/lib/auth";
 import type { ActionState } from "./products";
@@ -30,7 +30,6 @@ export async function stockInAction(
   const date = validDate(String(formData.get("date") ?? "").trim());
   const productId = String(formData.get("product_id") ?? "");
   const qty = parseQtyInput(String(formData.get("quantity") ?? ""));
-  const rateRaw = String(formData.get("purchase_rate") ?? "").trim();
   const remarks = String(formData.get("remarks") ?? "").trim();
 
   if (!productId) return fail("Select a product.");
@@ -38,9 +37,6 @@ export async function stockInAction(
   const product = products.find((p) => p.id === productId && p.is_active);
   if (!product) return fail("Product not found or deactivated.");
   if (qty === null || qty <= 0) return fail("Quantity must be more than 0.");
-  // Rate defaults to the product's purchase rate when left blank.
-  const rate = rateRaw === "" ? product.purchase_rate : parseAmountInput(rateRaw);
-  if (rate === null) return fail("Purchase rate must be a valid amount (0 or more).");
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
@@ -53,7 +49,8 @@ export async function stockInAction(
     type: "in",
     qty_in: qty,
     qty_out: 0,
-    rate,
+    // Products carry no rates any more: new movements carry no rate.
+    rate: null,
     ref_type: null,
     ref_id: null,
     remarks,
@@ -105,7 +102,8 @@ export async function adjustStockAction(
     type: "adjustment",
     qty_in: adj > 0 ? adj : 0,
     qty_out: adj < 0 ? -adj : 0,
-    rate: product.purchase_rate,
+    // Products carry no rates any more: new movements carry no rate.
+    rate: null,
     ref_type: null,
     ref_id: null,
     remarks: reason,

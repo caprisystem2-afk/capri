@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getOrganizationId } from "@/lib/db";
-import { parseAmountInput, parseQtyInput } from "@/lib/money";
+import { parseQtyInput } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
 import { todayISO } from "@/lib/money";
 
@@ -27,16 +27,12 @@ export async function addProductAction(
   const name = String(formData.get("name") ?? "").trim();
   const unit = String(formData.get("unit") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim();
-  const purchaseRate = parseAmountInput(String(formData.get("purchase_rate") ?? ""));
-  const saleRate = parseAmountInput(String(formData.get("sale_rate") ?? ""));
   const openingStock = parseQtyInput(String(formData.get("opening_stock") ?? "0"));
   const lowStockRaw = String(formData.get("low_stock_level") ?? "").trim();
   const lowStock = lowStockRaw === "" ? null : parseQtyInput(lowStockRaw);
 
   if (!name) return fail("Product name is required.");
   if (!unit) return fail("Unit is required (pcs, kg, bag, carton).");
-  if (purchaseRate === null) return fail("Purchase rate must be a valid amount (0 or more).");
-  if (saleRate === null) return fail("Sale rate must be a valid amount (0 or more).");
   if (openingStock === null) return fail("Opening stock must be a valid quantity (0 or more).");
   if (lowStockRaw !== "" && lowStock === null) {
     return fail("Low-stock level must be a valid quantity (0 or more).");
@@ -52,8 +48,6 @@ export async function addProductAction(
       organization_id: orgId,
       name,
       unit,
-      purchase_rate: purchaseRate,
-      sale_rate: saleRate,
       opening_stock: openingStock,
       code,
       low_stock_level: lowStock,
@@ -63,7 +57,8 @@ export async function addProductAction(
     .single();
   if (error || !product) return fail(error?.message ?? "Product could not be saved.");
 
-  // Opening stock enters history as an "opening" movement.
+  // Opening stock enters history as an "opening" movement. Products
+  // carry no rates any more, so the movement rate is null.
   if (openingStock > 0) {
     const { error: movementError } = await supabase.from("stock_movements").insert({
       organization_id: orgId,
@@ -72,7 +67,7 @@ export async function addProductAction(
       type: "opening",
       qty_in: openingStock,
       qty_out: 0,
-      rate: purchaseRate,
+      rate: null,
       ref_type: null,
       ref_id: null,
       remarks: "Opening stock",
@@ -93,16 +88,12 @@ export async function updateProductAction(
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const unit = String(formData.get("unit") ?? "").trim();
-  const purchaseRate = parseAmountInput(String(formData.get("purchase_rate") ?? ""));
-  const saleRate = parseAmountInput(String(formData.get("sale_rate") ?? ""));
   const lowStockRaw = String(formData.get("low_stock_level") ?? "").trim();
   const lowStock = lowStockRaw === "" ? null : parseQtyInput(lowStockRaw);
 
   if (!id) return fail("Missing product.");
   if (!name) return fail("Product name is required.");
   if (!unit) return fail("Unit is required.");
-  if (purchaseRate === null) return fail("Purchase rate must be a valid amount (0 or more).");
-  if (saleRate === null) return fail("Sale rate must be a valid amount (0 or more).");
   if (lowStockRaw !== "" && lowStock === null) {
     return fail("Low-stock level must be a valid quantity (0 or more).");
   }
@@ -110,16 +101,16 @@ export async function updateProductAction(
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
 
-  // Changing a rate never changes old invoices: invoices store the rate
-  // used at the time of sale (Brief section 6).
+  // Products carry no rates any more, so there is nothing rate-like
+  // to update. Changing a product never changes old invoices:
+  // invoices store the purchase value used at the time of sale
+  // (Brief section 6).
   const supabase = await createClient();
   const { data: updated, error } = await supabase
     .from("products")
     .update({
       name,
       unit,
-      purchase_rate: purchaseRate,
-      sale_rate: saleRate,
       low_stock_level: lowStock,
     })
     .eq("id", id)
