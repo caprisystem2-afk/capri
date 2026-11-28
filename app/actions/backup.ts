@@ -25,7 +25,12 @@ const fail = (message: string): ActionState => ({ ok: false, message });
 const done = (message: string): ActionState => ({ ok: true, message });
 
 // Deletes first (children before parents), so no foreign key breaks.
+// Vendor payments go first (they reference invoices) and vendors go
+// last (invoices reference them). Vendors and their payments are not
+// in the backup format (v1) yet, so a restore clears them and does
+// not bring them back — that needs a v2 backup format.
 const DELETE_ORDER = [
+  "vendor_payments",
   "stock_movements",
   "invoice_items",
   "payments",
@@ -34,6 +39,7 @@ const DELETE_ORDER = [
   "products",
   "parties",
   "expense_categories",
+  "vendors",
 ] as const;
 
 // Inserts next (parents before children), so every reference exists.

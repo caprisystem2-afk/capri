@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getExpenseCategories, getExpenses, getOrganizationId } from "@/lib/db";
 import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
+import { EXPENSE_CATEGORY_COLORS } from "@/lib/types";
 import { requireAuth } from "@/lib/auth";
 import type { ActionState } from "./products";
 
@@ -22,6 +23,19 @@ const NO_ORG = "No organization linked to this account. Link your login in Supab
 
 function validDate(raw: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayISO();
+}
+
+/**
+ * The category colour from the form: "" means no colour (null);
+ * anything else must be one of the preset palette values.
+ * Returns undefined when the value is not a preset.
+ */
+function validCategoryColor(raw: string): string | null | undefined {
+  const value = raw.trim();
+  if (value === "") return null;
+  return (EXPENSE_CATEGORY_COLORS as readonly string[]).includes(value)
+    ? value
+    : undefined;
 }
 
 function revalidateExpenses(): void {
@@ -132,6 +146,10 @@ export async function addCategoryAction(
   await requireAuth();
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return fail("Category name is required.");
+  const color = validCategoryColor(String(formData.get("color") ?? ""));
+  if (color === undefined) {
+    return fail("Please choose a colour from the list.");
+  }
 
   const categories = await getExpenseCategories();
   if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
@@ -144,7 +162,7 @@ export async function addCategoryAction(
   const supabase = await createClient();
   const { error } = await supabase
     .from("expense_categories")
-    .insert({ organization_id: orgId, name, is_active: true });
+    .insert({ organization_id: orgId, name, color, is_active: true });
   if (error) return fail(error.message);
   revalidateExpenses();
   return done(`Category "${name}" added.`);
@@ -159,6 +177,10 @@ export async function updateCategoryAction(
   const name = String(formData.get("name") ?? "").trim();
   if (!id) return fail("Missing category.");
   if (!name) return fail("Category name is required.");
+  const color = validCategoryColor(String(formData.get("color") ?? ""));
+  if (color === undefined) {
+    return fail("Please choose a colour from the list.");
+  }
 
   const categories = await getExpenseCategories();
   if (
@@ -173,7 +195,7 @@ export async function updateCategoryAction(
   const supabase = await createClient();
   const { data: updated, error } = await supabase
     .from("expense_categories")
-    .update({ name })
+    .update({ name, color })
     .eq("id", id)
     .eq("organization_id", orgId)
     .select()
