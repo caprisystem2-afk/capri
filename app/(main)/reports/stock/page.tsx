@@ -1,9 +1,9 @@
-// Stock Report (Brief section 3, module 06): available quantity,
-// purchase and sale rate and stock value for every product, with a
-// search box. Low-stock rows are highlighted with the same rule as
-// /stock (quantity at or below the product's low-stock level).
+// Stock Report (Brief section 3, module 06): available quantity
+// for every product, with a search box. Low-stock rows are
+// highlighted with the same rule as /stock (quantity at or below
+// the product's low-stock level). Products carry no rates any more,
+// so there is no stock value column.
 
-import { formatRs } from "@/lib/money";
 import { stockReportRows } from "@/lib/calc";
 import {
   ReportHeader,
@@ -33,13 +33,12 @@ export default async function StockReportPage({
         r.product.code.toLowerCase().includes(query),
     )
     .sort((a, b) => a.product.name.localeCompare(b.product.name));
-  const totalValue = shown.reduce((sum, r) => sum + r.value, 0);
 
   return (
     <div>
       <ReportHeader
         title="Stock Report"
-        subtitle="Available stock and its value at purchase rate."
+        subtitle="Available stock by product."
       />
 
       <form method="get" className={filterFormClass}>
@@ -70,9 +69,6 @@ export default async function StockReportPage({
                 <th className={thCls}>Product</th>
                 <th className={thCls}>Unit</th>
                 <th className={thNumCls}>Available Qty</th>
-                <th className={thNumCls}>Purchase Rate</th>
-                <th className={thNumCls}>Sale Rate</th>
-                <th className={thNumCls}>Stock Value</th>
               </tr>
             </thead>
             <tbody>
@@ -93,20 +89,9 @@ export default async function StockReportPage({
                   <td className={`${tdNumCls} font-semibold text-black`}>
                     {r.qty.toLocaleString("en-US")}
                   </td>
-                  <td className={tdNumCls}>{formatRs(r.product.purchase_rate)}</td>
-                  <td className={tdNumCls}>{formatRs(r.product.sale_rate)}</td>
-                  <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(r.value)}</td>
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr className="font-bold text-black">
-                <td colSpan={5} className="py-2 pr-3">
-                  Total Stock Value
-                </td>
-                <td className={tdNumCls}>{formatRs(totalValue)}</td>
-              </tr>
-            </tfoot>
           </table>
         </div>
       )}

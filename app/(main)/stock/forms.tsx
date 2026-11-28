@@ -1,6 +1,8 @@
 // Stock forms (client components). Each form posts to a server action
 // and shows the confirmation message the action returns.
-// Money fields are typed in rupees by the user; actions convert to paisa.
+// Products carry no rates any more: Add / Edit Product take name,
+// unit, code and low-stock level only, and the purchase / sale value
+// of a bill line is typed on the bill itself.
 // Shown inside a Modal — see the *Modal launchers at the bottom.
 
 "use client";
@@ -60,14 +62,6 @@ export function AddProductForm({ onSuccess }: { onSuccess?: () => void }) {
         <input name="code" className={inputCls} placeholder="Optional" />
       </label>
       <label className={labelCls}>
-        Purchase Rate (Rs.) *
-        <input name="purchase_rate" type="number" min="0" step="0.01" required className={inputCls} />
-      </label>
-      <label className={labelCls}>
-        Sale Rate (Rs.) *
-        <input name="sale_rate" type="number" min="0" step="0.01" required className={inputCls} />
-      </label>
-      <label className={labelCls}>
         Opening Stock
         <input name="opening_stock" type="number" min="0" step="any" defaultValue="0" className={inputCls} />
       </label>
@@ -114,17 +108,6 @@ export function StockInForm({ products, onSuccess }: { products: Product[]; onSu
       <label className={labelCls}>
         Quantity *
         <input name="quantity" type="number" min="0" step="any" required className={inputCls} />
-      </label>
-      <label className={labelCls}>
-        Purchase Rate (Rs.)
-        <input
-          name="purchase_rate"
-          type="number"
-          min="0"
-          step="0.01"
-          className={inputCls}
-          placeholder="Defaults to product rate"
-        />
       </label>
       <label className={`${labelCls} sm:col-span-2`}>
         Remarks
@@ -213,30 +196,6 @@ export function EditProductForm({ product, onSuccess }: { product: Product; onSu
           <option value="bag">bag</option>
           <option value="carton">carton</option>
         </select>
-      </label>
-      <label className={labelCls}>
-        Purchase Rate (Rs.) *
-        <input
-          name="purchase_rate"
-          type="number"
-          min="0"
-          step="0.01"
-          required
-          defaultValue={product.purchase_rate / 100}
-          className={inputCls}
-        />
-      </label>
-      <label className={labelCls}>
-        Sale Rate (Rs.) *
-        <input
-          name="sale_rate"
-          type="number"
-          min="0"
-          step="0.01"
-          required
-          defaultValue={product.sale_rate / 100}
-          className={inputCls}
-        />
       </label>
       <label className={labelCls}>
         Low-Stock Level

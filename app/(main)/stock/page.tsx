@@ -3,8 +3,7 @@
 // deactivate. All figures are derived live from stock_movements.
 
 import { getProducts, getStockMovements } from "@/lib/db";
-import { formatRs } from "@/lib/money";
-import { availableStockMap, stockValue } from "@/lib/calc";
+import { availableStockMap } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
 import { AddProductModal, AdjustStockModal, EditProductModal, ImportExcelModal, StockInModal } from "./forms";
 import { btnSecondary, btnSecondarySm } from "@/components/form-styles";
@@ -134,9 +133,6 @@ export default async function StockPage({
                   <th className={thCls}>Product</th>
                   <th className={thCls}>Unit</th>
                   <th className={thNumCls}>Available Qty</th>
-                  <th className={thNumCls}>Purchase Rate</th>
-                  <th className={thNumCls}>Sale Rate</th>
-                  <th className={thNumCls}>Stock Value</th>
                 </tr>
               </thead>
               <tbody>
@@ -156,9 +152,6 @@ export default async function StockPage({
                       </td>
                       <td className="py-2 pr-3">{p.unit}</td>
                       <td className={tdNumCls}>{qty.toLocaleString("en-US")}</td>
-                      <td className={tdNumCls}>{formatRs(p.purchase_rate)}</td>
-                      <td className={tdNumCls}>{formatRs(p.sale_rate)}</td>
-                      <td className={tdNumCls}>{formatRs(stockValue(p, qty))}</td>
                     </tr>
                   );
                 })}

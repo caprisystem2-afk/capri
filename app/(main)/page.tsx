@@ -7,7 +7,6 @@ import {
   availableStockMap,
   monthStartISO,
   rangeSummary,
-  stockValue,
   todaySummary,
   totalPendingPayments,
 } from "@/lib/calc";
@@ -47,12 +46,12 @@ export default async function DashboardPage() {
   // section 3, Dashboard: "Sum of available quantity of all
   // products"), including deactivated ones — same set as /stock and
   // the Stock Report list. A deactivated product still holds stock.
+  // There is no stock value any more: products carry no rates, so
+  // the card shows the item count only.
   let totalQty = 0;
-  let totalValue = 0;
   for (const p of products) {
     const qty = stockMap.get(p.id) ?? 0;
     totalQty += qty;
-    totalValue += stockValue(p, qty);
   }
 
   const hasData = products.length > 0;
@@ -69,11 +68,7 @@ export default async function DashboardPage() {
       )}
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card
-          title="Total Stock"
-          big={`${totalQty.toLocaleString("en-US")} items`}
-          sub={`Stock value: ${formatRs(totalValue)}`}
-        />
+        <Card title="Total Stock" big={`${totalQty.toLocaleString("en-US")} items`} />
         <Card title="Today's Sales" big={formatRs(summary.sales)} sub="Total of bills created today" />
         <Card title="Expenses" big={formatRs(summary.expenses)} sub="Today's expenses" />
         <Card title="Pending Payments" big={formatRs(pending)} sub="Still to be received from all parties" />
