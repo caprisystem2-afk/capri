@@ -1,5 +1,7 @@
 // Phase 5 — extra §9 probes (run AFTER restoring the §4.1 backup).
-//  E1 editing product rates never rewrites a saved invoice or its P&L
+//  E1 editing a product never rewrites a saved invoice or its P&L
+//     (products carry no rates any more; the bill's purchase value
+//     and sale rate live on the bill line itself)
 //  E2 Daily Sales filters by date range (URL params) and shows totals
 //  E3 Expenses filter by category, and the daily summary groups by category
 //  E4 all six reports + every main route return 200 while logged in
@@ -38,24 +40,33 @@ try {
   await page.click('button[type="submit"]');
   await page.waitForURL(BASE + "/", { timeout: 15000 });
 
-  // --- E1: change Item A rates; the saved bill and P&L must not move ---
+  // --- E1: edit Item A's low-stock level; the saved bill and P&L
+  // must not move (the bill's rates live on the bill line, not the
+  // product — nothing about the product can rewrite them). ---
   await page.goto(BASE + "/stock", { waitUntil: "networkidle" });
   // Product edit lives in a modal now: open it from the product's row.
   await page.locator("li", { hasText: "Item A" }).getByRole("button", { name: "Edit" }).click();
   const editForm = page.getByRole("dialog").locator("form");
-  await editForm.locator('input[name="purchase_rate"]').fill("130");
-  await editForm.locator('input[name="sale_rate"]').fill("200");
+  await editForm.locator('input[name="low_stock_level"]').fill("5");
   await editForm.getByRole("button", { name: "Save Changes" }).click();
   await page.waitForTimeout(1200);
   let body = await bodyText(page);
-  check("E1 — product edit saves (rate now Rs. 200 on /stock)", body.includes("Rs. 200"));
+  const savedLevel = await page.evaluate(async () => {
+    const res = await fetch("/api/backup");
+    const bak = await res.json();
+    return bak.data.products.find((p) => p.name === "Item A")?.low_stock_level;
+  });
+  check("E1 — product edit saves (low stock level is now 5)", savedLevel === 5, `level: ${savedLevel}`);
+  check("E1 — /stock now shows the Low stock badge (qty 0 ≤ 5)", body.includes("Low stock"));
   await page.goto(BASE + `/sales/${state.invoiceId}`, { waitUntil: "networkidle" });
   body = await bodyText(page);
-  check("E1 — saved bill still shows the old rate Rs. 150", body.includes("Rs. 150") && !body.includes("Rs. 200"));
+  check("E1 — saved bill still shows sale rate Rs. 150", body.includes("Rs. 150"));
+  check("E1 — saved bill still shows purchase value Rs. 120", body.includes("Rs. 120"));
+  check("E1 — saved bill still shows line cost Rs. 12,000", body.includes("Rs. 12,000"));
   check("E1 — saved bill total is still Rs. 15,000", body.includes("Rs. 15,000"));
   await page.goto(BASE + "/reports/profit-loss", { waitUntil: "networkidle" });
   body = await bodyText(page);
-  check("E1 — P&L COGS is still Rs. 12,000 after the rate change", body.includes("Rs. 12,000"));
+  check("E1 — P&L COGS is still Rs. 12,000 after the product edit", body.includes("Rs. 12,000"));
   check("E1 — P&L net is still Rs. 2,000", body.includes("Rs. 2,000"));
 
   // --- E2: Daily Sales date filter ---

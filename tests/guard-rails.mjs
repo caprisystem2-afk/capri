@@ -82,7 +82,12 @@ try {
   await billForm.locator("select").first().selectOption(partyId);
   const itemsSection = billForm.locator("section").nth(1);
   await itemsSection.locator("select").first().selectOption(productId);
-  await itemsSection.locator('input[type="number"]').first().fill("1");
+  const g1Inputs = itemsSection.locator('input[type="number"]');
+  await g1Inputs.nth(0).fill("1");
+  // Fill the bill-line rates too, so the ONLY reason Save is
+  // disabled is the over-sell — not a missing purchase value/rate.
+  await g1Inputs.nth(1).fill("120");
+  await g1Inputs.nth(2).fill("150");
   await page.waitForTimeout(500);
   let body = await bodyText(page);
   check("G1 — over-sell shows a clear warning", body.includes("Only 0 pcs available"), body.match(/Only \d+ pcs available/)?.[0] ?? "");
@@ -109,7 +114,10 @@ try {
   await form2.locator("select").first().selectOption(partyId);
   const items2 = form2.locator("section").nth(1);
   await items2.locator("select").first().selectOption(productId);
-  await items2.locator('input[type="number"]').first().fill("10");
+  const g3Inputs = items2.locator('input[type="number"]');
+  await g3Inputs.nth(0).fill("10");
+  await g3Inputs.nth(1).fill("120");
+  await g3Inputs.nth(2).fill("150");
   await page.waitForTimeout(400);
   body = await bodyText(page);
   check("G3 — new bill is Rs. 1,500 (10 × 150)", body.includes("Rs. 1,500"));

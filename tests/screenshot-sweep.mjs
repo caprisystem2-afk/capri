@@ -166,8 +166,6 @@ try {
   await ctx.getByRole("button", { name: "+ Add Product" }).first().click();
   const addForm = ctx.getByRole("dialog").locator("form");
   await addForm.locator('input[name="name"]').fill("MARKER-DELETE-ME");
-  await addForm.locator('input[name="purchase_rate"]').fill("1");
-  await addForm.locator('input[name="sale_rate"]').fill("2");
   await addForm.getByRole("button", { name: "Add Product" }).click();
   await ctx.waitForTimeout(1200);
   let body = (await ctx.textContent("body")) ?? "";
