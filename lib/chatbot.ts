@@ -16,14 +16,8 @@ export interface ChatStockItem {
   code: string;
   unit: string;
   qty: number;
-  /** qty x purchase rate, in paisa. */
-  value: number;
   /** True when qty is at or below the product's low-stock level. */
   low: boolean;
-  /** Purchase rate in paisa. */
-  purchaseRate: number;
-  /** Sale rate in paisa. */
-  saleRate: number;
 }
 
 export interface ChatPartyBalance {
@@ -64,7 +58,6 @@ export interface ChatSnapshot {
   today: string;
   businessName: string;
   stockItems: ChatStockItem[];
-  totalStockValue: number;
   totalStockQty: number;
   lowStock: ChatStockItem[];
   outOfStock: ChatStockItem[];
@@ -282,9 +275,11 @@ function productAnswer(
   mismatchNote: string,
 ): string {
   const code = item.code ? ` (${item.code})` : "";
+  // Products carry no rates any more, so there is no stock value
+  // or rate to report — only the quantity on hand.
   const base = urdu
-    ? `${item.name}${code}: stock ${formatQty(item.qty)} ${item.unit} bacha hai. Stock value ${formatRs(item.value)} hai (purchase rate ${formatRs(item.purchaseRate)}, sale rate ${formatRs(item.saleRate)}).`
-    : `${item.name}${code}: ${formatQty(item.qty)} ${item.unit} left in stock. Stock value ${formatRs(item.value)} (purchase rate ${formatRs(item.purchaseRate)}, sale rate ${formatRs(item.saleRate)}).`;
+    ? `${item.name}${code}: stock ${formatQty(item.qty)} ${item.unit} bacha hai.`
+    : `${item.name}${code}: ${formatQty(item.qty)} ${item.unit} left in stock.`;
   const status =
     item.qty <= 0
       ? urdu
@@ -349,8 +344,8 @@ function profitBlock(label: string, pl: ChatProfitLoss, urdu: boolean): string {
 
 function fallbackAnswer(urdu: boolean): string {
   return urdu
-    ? "Main sirf recorded figures bata sakta hoon — masalan:\n• 'Total stock value kitni hai?'\n• 'Kaun se products low stock par hain?'\n• 'Ali Traders ka balance kitna hai?'\n• 'Aaj ki sale kitni hai?'\n• 'Aaj ka profit kitna hai?'\n• 'Total pending kitna hai?'"
-    : "I can only answer from recorded figures — for example:\n• 'What is the total stock value?'\n• 'Which products are low on stock?'\n• 'What is Ali Traders' balance?'\n• 'How much were today's sales?'\n• 'How much profit did we make today?'\n• 'What is the total pending amount?'";
+    ? "Main sirf recorded figures bata sakta hoon — masalan:\n• 'Kul stock kitna hai?'\n• 'Kaun se products low stock par hain?'\n• 'Ali Traders ka balance kitna hai?'\n• 'Aaj ki sale kitni hai?'\n• 'Aaj ka profit kitna hai?'\n• 'Total pending kitna hai?'"
+    : "I can only answer from recorded figures — for example:\n• 'How much stock is there in total?'\n• 'Which products are low on stock?'\n• 'What is Ali Traders' balance?'\n• 'How much were today's sales?'\n• 'How much profit did we make today?'\n• 'What is the total pending amount?'";
 }
 
 export function answerQuestion(
@@ -611,7 +606,9 @@ export function answerQuestion(
     }
   }
 
-  // --- Total stock value ---
+  // --- Total stock value: no longer tracked. Products carry no
+  // rates any more, so no stock value can be computed — say so
+  // plainly instead of inventing a figure. ---
   if (
     has(q, qSet, ["stock"]) &&
     has(q, qSet, ["value", "total", "kul", "worth"])
@@ -619,8 +616,8 @@ export function answerQuestion(
     return {
       refused: false,
       answer: urdu
-        ? `Total stock value ${formatRs(snap.totalStockValue)} hai — ${snap.stockItems.length} products, kul quantity ${formatQty(snap.totalStockQty)}.`
-        : `Total stock value is ${formatRs(snap.totalStockValue)} across ${snap.stockItems.length} products (total quantity ${formatQty(snap.totalStockQty)}).`,
+        ? `Stock value ab track nahi hoti — products ke rates hata diye gaye hain, is liye stock ki value calculate nahi ho sakti. Kul stock ${formatQty(snap.totalStockQty)} units hai (${snap.stockItems.length} products).`
+        : `Stock value is no longer tracked — product rates were removed, so a stock value cannot be calculated. Total stock is ${formatQty(snap.totalStockQty)} units (${snap.stockItems.length} products).`,
     };
   }
 
@@ -641,8 +638,8 @@ export function answerQuestion(
     return {
       refused: false,
       answer: urdu
-        ? `Kul stock ${formatQty(snap.totalStockQty)} units hai (${snap.stockItems.length} products), value ${formatRs(snap.totalStockValue)}.${lowNote}${outNote}`
-        : `Total stock is ${formatQty(snap.totalStockQty)} units (${snap.stockItems.length} products), worth ${formatRs(snap.totalStockValue)}.${lowNote}${outNote}`,
+        ? `Kul stock ${formatQty(snap.totalStockQty)} units hai (${snap.stockItems.length} products).${lowNote}${outNote}`
+        : `Total stock is ${formatQty(snap.totalStockQty)} units (${snap.stockItems.length} products).${lowNote}${outNote}`,
     };
   }
 

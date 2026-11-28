@@ -65,12 +65,8 @@ async function buildChatSnapshot(today: string): Promise<ChatSnapshot> {
     code: r.product.code,
     unit: r.product.unit,
     qty: r.qty,
-    value: r.value,
     low: r.low,
-    purchaseRate: r.product.purchase_rate,
-    saleRate: r.product.sale_rate,
   }));
-  const totalStockValue = stockItems.reduce((sum, i) => sum + i.value, 0);
   const totalStockQty = stockItems.reduce((sum, i) => sum + i.qty, 0);
 
   const parties = outstanding.map((r) => ({
@@ -135,7 +131,6 @@ async function buildChatSnapshot(today: string): Promise<ChatSnapshot> {
     today,
     businessName: settings.business_name,
     stockItems,
-    totalStockValue,
     totalStockQty,
     lowStock: stockItems.filter((i) => i.low),
     outOfStock: stockItems.filter((i) => i.qty <= 0),
