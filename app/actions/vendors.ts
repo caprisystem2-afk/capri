@@ -1,0 +1,244 @@
+// Vendor server actions (Smart View vendors pattern, adapted to
+// Capri: the vendor is attached to the BILL, and a bill's vendor
+// cost is the sum of its lines' purchase values).
+// A vendor is never hard-deleted: deleting deactivates it, so old
+// bills keep their vendor link and their payment history. Vendor
+// payments are never deleted either: voiding keeps the row as a
+// struck-through record with a reason. Overpayments are blocked:
+// a payment above the bill's remaining vendor balance is refused
+// with an exact message, never recorded.
+
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import {
+  getInvoiceItems,
+  getInvoices,
+  getOrganizationId,
+  getVendorPayments,
+  getVendors,
+} from "@/lib/db";
+import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
+import { requireAuth } from "@/lib/auth";
+import {
+  billVendorCost,
+  overpaymentMessage,
+  vendorPendingForBill,
+} from "@/lib/vendor-math";
+
+export type VendorActionState = { ok: boolean; message: string };
+
+const fail = (message: string): VendorActionState => ({ ok: false, message });
+const done = (message: string): VendorActionState => ({ ok: true, message });
+
+const NO_ORG = "No organization linked to this account. Link your login in Supabase first.";
+
+const PAYMENT_METHODS = ["Cash", "Bank Transfer", "Other"] as const;
+
+function validDate(raw: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
+function revalidateVendorPages(vendorId?: string): void {
+  revalidatePath("/vendors");
+  if (vendorId) revalidatePath(`/vendors/${vendorId}`);
+  revalidatePath("/sales");
+  revalidatePath("/reports/profit-loss");
+  revalidatePath("/");
+}
+
+export async function addVendorAction(
+  _prev: VendorActionState,
+  formData: FormData,
+): Promise<VendorActionState> {
+  await requireAuth();
+  const name = String(formData.get("name") ?? "").trim();
+  const companyName = String(formData.get("company_name") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
+  if (!name) return fail("Vendor name is required.");
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("vendors").insert({
+    organization_id: orgId,
+    name,
+    company_name: companyName === "" ? null : companyName,
+    phone: phone === "" ? null : phone,
+    is_active: true,
+  });
+  if (error) return fail(error.message);
+
+  revalidatePath("/vendors");
+  revalidatePath("/");
+  return done(`Vendor "${name}" added.`);
+}
+
+export async function updateVendorAction(
+  _prev: VendorActionState,
+  formData: FormData,
+): Promise<VendorActionState> {
+  await requireAuth();
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const companyName = String(formData.get("company_name") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
+  if (!id) return fail("Missing vendor.");
+  if (!name) return fail("Vendor name is required.");
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("vendors")
+    .update({
+      name,
+      company_name: companyName === "" ? null : companyName,
+      phone: phone === "" ? null : phone,
+    })
+    .eq("id", id)
+    .eq("organization_id", orgId)
+    .select()
+    .single();
+  if (error || !updated) return fail("Vendor not found.");
+
+  revalidateVendorPages(id);
+  return done(`Vendor "${name}" updated.`);
+}
+
+/**
+ * "Delete" deactivates, never hard-deletes: bills already linked to
+ * this vendor keep their vendor, and the vendor row stays for old
+ * bills and payment history. The vendor disappears from the list,
+ * the New Bill picker and its own detail page (getVendors returns
+ * active vendors only). There is no reactivate button in the UI.
+ */
+export async function deleteVendorAction(formData: FormData): Promise<void> {
+  await requireAuth();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const orgId = await getOrganizationId();
+  if (!orgId) return;
+  const supabase = await createClient();
+  await supabase
+    .from("vendors")
+    .update({ is_active: false })
+    .eq("id", id)
+    .eq("organization_id", orgId);
+  revalidateVendorPages(id);
+}
+
+export async function recordVendorPaymentAction(
+  _prev: VendorActionState,
+  formData: FormData,
+): Promise<VendorActionState> {
+  await requireAuth();
+  const vendorId = String(formData.get("vendor_id") ?? "");
+  const invoiceId = String(formData.get("invoice_id") ?? "");
+  const amount = parseAmountInput(String(formData.get("amount") ?? ""));
+  const paymentDateRaw = String(formData.get("payment_date") ?? "").trim();
+  const method = String(formData.get("method") ?? "").trim();
+  const reference = String(formData.get("reference") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+
+  if (!vendorId) return fail("Select a vendor.");
+  if (!invoiceId) return fail("Select a bill to pay against.");
+  const vendors = await getVendors();
+  const vendor = vendors.find((v) => v.id === vendorId);
+  if (!vendor) return fail("Vendor not found.");
+  const invoices = await getInvoices();
+  const invoice = invoices.find((i) => i.id === invoiceId);
+  if (!invoice || invoice.vendor_id !== vendorId) {
+    return fail("Bill not found for this vendor.");
+  }
+  if (amount === null || amount <= 0) {
+    return fail("Vendor payment amount must be more than zero.");
+  }
+  const paymentDate =
+    paymentDateRaw === "" ? todayISO() : validDate(paymentDateRaw);
+  if (paymentDate === null) {
+    return fail("Payment date must be a valid date.");
+  }
+  if (method !== "" && !(PAYMENT_METHODS as readonly string[]).includes(method)) {
+    return fail("Please choose a valid payment method.");
+  }
+
+  // Remaining vendor balance for this bill: bill cost (sum of line
+  // purchase values) minus ACTIVE vendor payments on it. Voided
+  // payments do not count. A payment above it is refused outright.
+  const [items, allPayments] = await Promise.all([
+    getInvoiceItems(invoiceId),
+    getVendorPayments(),
+  ]);
+  const cost = billVendorCost(items);
+  const billPayments = allPayments.filter((p) => p.invoice_id === invoiceId);
+  const pending = vendorPendingForBill(cost, billPayments);
+  if (amount > pending) return fail(overpaymentMessage(amount, pending));
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("vendor_payments").insert({
+    organization_id: orgId,
+    invoice_id: invoiceId,
+    vendor_id: vendorId,
+    amount,
+    payment_date: paymentDate,
+    method: method === "" ? null : method,
+    reference: reference === "" ? null : reference,
+    note: note === "" ? null : note,
+    status: "active",
+  });
+  if (error) return fail(error.message);
+
+  revalidateVendorPages(vendorId);
+  return done(
+    `Vendor payment of ${formatRs(amount)} recorded for Bill ${invoice.invoice_no}. ` +
+      `Remaining vendor balance: ${formatRs(pending - amount)}.`,
+  );
+}
+
+export async function voidVendorPaymentAction(
+  _prev: VendorActionState,
+  formData: FormData,
+): Promise<VendorActionState> {
+  await requireAuth();
+  const paymentId = String(formData.get("vendor_payment_id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!paymentId) return fail("Vendor payment is required.");
+  if (!reason) return fail("A reason is required to void a vendor payment.");
+
+  const payments = await getVendorPayments();
+  const payment = payments.find((p) => p.id === paymentId);
+  if (!payment) return fail("Vendor payment not found.");
+  if (payment.status === "voided") {
+    return fail("This vendor payment is already voided.");
+  }
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("vendor_payments")
+    .update({
+      status: "voided",
+      void_reason: reason,
+      voided_at: new Date().toISOString(),
+    })
+    .eq("id", paymentId)
+    .eq("organization_id", orgId)
+    .select()
+    .single();
+  if (error || !updated) return fail("Vendor payment not found.");
+
+  revalidateVendorPages(payment.vendor_id);
+  return done(
+    `Vendor payment of ${formatRs(payment.amount)} voided. ` +
+      `The remaining vendor balance is back up by that amount.`,
+  );
+}
