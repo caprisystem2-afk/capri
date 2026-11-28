@@ -85,13 +85,14 @@ try {
   body = await bodyText(page);
   expectText(body, "Rs. 20,000", "Step 1 — party balance is Rs. 20,000 (opening)");
 
-  // --- Step 2: product 'Item A', stock-in 100 pcs @ 120 / 150 ---
+  // --- Step 2: product 'Item A', stock-in 100 pcs; bill rates are
+  // typed on the bill itself (buy 120 / sell 150), not on the
+  // product — products carry no rates any more. ---
   await page.goto(BASE + "/stock", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "+ Add Product" }).first().click();
   const addForm = page.getByRole("dialog").locator("form");
   await addForm.locator('input[name="name"]').fill("Item A");
-  await addForm.locator('input[name="purchase_rate"]').fill("120");
-  await addForm.locator('input[name="sale_rate"]').fill("150");
+  check("Step 2 — Add Product has no rate fields", (await addForm.locator('input[name="purchase_rate"], input[name="sale_rate"]').count()) === 0);
   await addForm.locator('input[name="opening_stock"]').fill("0");
   await addForm.getByRole("button", { name: "Add Product" }).click();
   await page.waitForTimeout(1200);
@@ -131,9 +132,17 @@ try {
   const itemsSection = billForm.locator("section").nth(1);
   await itemsSection.locator("select").first().selectOption(productId);
   await page.waitForTimeout(400);
-  await itemsSection.locator('input[type="number"]').first().fill("100");
+  const numberInputs = itemsSection.locator('input[type="number"]');
+  // Row inputs, in order: quantity, purchase value (per unit),
+  // sale rate (per unit). Buy 120 / sell 150, as the guide's
+  // §4.1 figures assume.
+  await numberInputs.nth(0).fill("100");
+  await numberInputs.nth(1).fill("120");
+  await numberInputs.nth(2).fill("150");
   await page.waitForTimeout(400);
   body = await bodyText(page);
+  expectText(body, "Rs. 12,000", "Step 3 — line cost is Rs. 12,000 (100 × 120)");
+  expectText(body, "Rs. 3,000", "Step 3 — line profit is Rs. 3,000 (15,000 − 12,000)");
   expectText(body, "Rs. 15,000", "Step 3 — line total / new bill is Rs. 15,000");
   expectText(body, "Rs. 35,000", "Step 3 — total balance is Rs. 35,000 (20,000 + 15,000)");
   await billForm.locator("#paid_amount").fill("10000");
@@ -151,6 +160,9 @@ try {
   expectText(body, "Rs. 35,000", "Step 3 — invoice shows Total Balance Rs. 35,000");
   expectText(body, "Rs. 10,000", "Step 3 — invoice shows Received Payment Rs. 10,000");
   expectText(body, "Rs. 25,000", "Step 3 — invoice shows Remaining Balance Rs. 25,000");
+  expectText(body, "Rs. 120", "Step 3 — invoice shows Purchase Value Rs. 120");
+  expectText(body, "Rs. 12,000", "Step 3 — invoice shows Line Cost Rs. 12,000");
+  expectText(body, "Rs. 3,000", "Step 3 — invoice shows Line Profit Rs. 3,000");
 
   // --- Step 4: stock is 0 with a 'Sale' history entry ---
   await page.goto(BASE + "/stock", { waitUntil: "networkidle" });
