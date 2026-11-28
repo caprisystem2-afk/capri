@@ -9,7 +9,9 @@ import {
   getPayments,
   getProducts,
   getStockMovements,
+  getVendorPayments,
 } from "./db";
+import { sumActiveVendorPayments } from "./vendor-math";
 import type { Invoice, Product } from "./types";
 
 /** Available stock = opening stock + sum(qty_in) − sum(qty_out). */
@@ -31,11 +33,6 @@ export async function availableStockMap(): Promise<Map<string, number>> {
     map.set(m.product_id, (map.get(m.product_id) ?? 0) + m.qty_in - m.qty_out);
   }
   return map;
-}
-
-/** Stock value = available quantity × purchase rate (paisa). */
-export function stockValue(product: Product, availableQty: number): number {
-  return availableQty * product.purchase_rate;
 }
 
 /** Party remaining balance = opening balance + total bills − total payments. */
@@ -183,11 +180,13 @@ export async function partyLedger(partyId: string): Promise<LedgerRow[]> {
  * Today's business summary (Brief section 4.1 / Dashboard spec).
  * Profit is on sales value, not cash received:
  *   estimated profit = sales − COGS, COGS = sold qty × purchase_rate_at_sale.
+ * Expenses include active vendor payments (they count as expense).
  */
 export async function todaySummary(dateISO: string): Promise<{
   sales: number;
   paymentsReceived: number;
   expenses: number;
+  vendorPayments: number;
   cogs: number;
   profit: number;
 }> {
@@ -202,14 +201,17 @@ export async function rangeSummary(
   sales: number;
   paymentsReceived: number;
   expenses: number;
+  /** Active vendor payments in the range (part of expenses). */
+  vendorPayments: number;
   cogs: number;
   profit: number;
 }> {
-  const [invoices, items, payments, expenses] = await Promise.all([
+  const [invoices, items, payments, expenses, vendorPayments] = await Promise.all([
     getInvoices(),
     getInvoiceItems(),
     getPayments(),
     getExpenses(),
+    getVendorPayments(),
   ]);
   const rangeInvoices = invoices.filter((i) => i.date >= from && i.date <= to);
   const rangeIds = new Set(rangeInvoices.map((i) => i.id));
@@ -220,13 +222,19 @@ export async function rangeSummary(
   const expensesTotal = expenses
     .filter((e) => e.date >= from && e.date <= to)
     .reduce((sum, e) => sum + e.amount, 0);
+  // Vendor payments count as expense in P&L (Smart View decision):
+  // only active ones, only in the range, by payment date.
+  const vendorPaymentsTotal = sumActiveVendorPayments(
+    vendorPayments.filter((p) => p.payment_date >= from && p.payment_date <= to),
+  );
   const cogs = items
     .filter((it) => rangeIds.has(it.invoice_id))
     .reduce((sum, it) => sum + it.qty * it.purchase_rate_at_sale, 0);
   return {
     sales,
     paymentsReceived,
-    expenses: expensesTotal,
+    expenses: expensesTotal + vendorPaymentsTotal,
+    vendorPayments: vendorPaymentsTotal,
     cogs,
     profit: sales - cogs,
   };
@@ -263,7 +271,11 @@ export interface ProfitLoss {
   /** Sum over invoice items in range of qty × purchase_rate_at_sale. */
   cogs: number;
   gross: number;
+  /** All expenses in the range, including active vendor payments. */
   expenses: number;
+  /** Active vendor payments in the range — part of expenses above,
+   *  exposed separately so the P&L page can show its own line. */
+  vendorPayments: number;
   net: number;
   /** Cash actually received in the range — informational only, never
    *  mixed into profit (Brief section 3, module 06). */
@@ -275,7 +287,7 @@ export interface ProfitLoss {
  *   gross = sales − COGS, net = gross − expenses.
  * COGS comes from purchase_rate_at_sale stored on each invoice item,
  * so changing a product's purchase rate later never rewrites old
- * profit (Brief section 6).
+ * profit (Brief section 6). Vendor payments count as expense.
  */
 export async function profitLoss(from: string, to: string): Promise<ProfitLoss> {
   const s = await rangeSummary(from, to);
@@ -284,6 +296,7 @@ export async function profitLoss(from: string, to: string): Promise<ProfitLoss> 
     cogs: s.cogs,
     gross: s.sales - s.cogs,
     expenses: s.expenses,
+    vendorPayments: s.vendorPayments,
     net: s.sales - s.cogs - s.expenses,
     paymentsReceived: s.paymentsReceived,
   };
@@ -293,13 +306,12 @@ export interface StockReportRow {
   product: Product;
   /** Available quantity, derived from stock_movements. */
   qty: number;
-  /** qty × current purchase rate (paisa). */
-  value: number;
   /** True when qty is at or below the product's low-stock level. */
   low: boolean;
 }
 
-/** One row per product (all products, as on /stock), with stock value. */
+/** One row per product (all products, as on /stock). Products carry
+ *  no rates any more, so there is no stock value. */
 export async function stockReportRows(): Promise<StockReportRow[]> {
   const [products, stockMap] = await Promise.all([
     getProducts(),
@@ -310,7 +322,6 @@ export async function stockReportRows(): Promise<StockReportRow[]> {
     return {
       product: p,
       qty,
-      value: stockValue(p, qty),
       low: p.low_stock_level !== null && qty <= p.low_stock_level,
     };
   });
