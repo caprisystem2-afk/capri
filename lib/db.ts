@@ -8,6 +8,7 @@
 // YYYY-MM-DD strings — the same shapes as lib/types.ts.
 
 import "server-only";
+import { cache } from "react";
 import { createClient } from "./supabase/server";
 import type {
   Expense,
@@ -19,6 +20,8 @@ import type {
   Product,
   Settings,
   StockMovement,
+  Vendor,
+  VendorPayment,
 } from "./types";
 
 async function rows<T>(table: string): Promise<T[]> {
@@ -57,12 +60,32 @@ export async function getProducts(): Promise<Product[]> {
   return rows<Product>("products");
 }
 
-export async function getStockMovements(): Promise<StockMovement[]> {
-  return rows<StockMovement>("stock_movements");
-}
+/**
+ * Stock movements, memoized per request (React cache()): the Stock
+ * page reads this table twice in one render (the history list and
+ * availableStockMap), and the two reads must agree. No action reads
+ * movements after writing one in the same request, so the memo can
+ * never go stale within a request; the next request re-reads.
+ */
+export const getStockMovements: () => Promise<StockMovement[]> = cache(
+  async () => rows<StockMovement>("stock_movements"),
+);
 
 export async function getParties(): Promise<Party[]> {
   return rows<Party>("parties");
+}
+
+/** Active vendors only: a deactivated vendor is hidden from the
+ *  list, the New Bill picker and its own detail page — deleting a
+ *  vendor means "done with this vendor", never deleting history:
+ *  old bills keep their vendor_id and the vendor row stays. */
+export async function getVendors(): Promise<Vendor[]> {
+  const vendors = await rows<Vendor>("vendors");
+  return vendors.filter((v) => v.is_active);
+}
+
+export async function getVendorPayments(): Promise<VendorPayment[]> {
+  return rows<VendorPayment>("vendor_payments");
 }
 
 export async function getInvoices(): Promise<Invoice[]> {
