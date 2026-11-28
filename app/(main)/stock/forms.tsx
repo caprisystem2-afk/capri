@@ -251,9 +251,8 @@ export function ImportExcelForm() {
           new product is created.
         </li>
         <li>
-          An update changes name, unit, purchase rate, sale rate and
-          low-stock level only. It never changes opening stock or stock
-          history.
+          An update changes name, unit and low-stock level only. It never
+          changes opening stock or stock history.
         </li>
         <li>
           For a new product, Opening Stock is added as opening stock, the
@@ -261,9 +260,10 @@ export function ImportExcelForm() {
           only changes through Stock In and Adjust Stock.
         </li>
         <li>
-          Rates are in rupees. A blank purchase or sale rate means 0, a
-          blank opening stock means 0, a blank low-stock level means no
-          level.
+          Columns are Code, Name, Unit, Available Qty, Opening Stock, Low
+          Stock Level. A blank opening stock means 0, a blank low-stock
+          level means no level. Old files with purchase and sale rate
+          columns are still accepted — the rate columns are ignored.
         </li>
         <li>
           Files over 5 MB, or with more than {MAX_IMPORT_ROWS.toLocaleString("en-US")}{" "}
