@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { getAllVendors, getInvoiceItems, getInvoices, getVendorPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
+import { vendorPending, vendorTotals } from "@/lib/vendor-math";
 import { AddVendorModal, DeleteVendorButton, EditVendorModal, ReactivateVendorButton } from "./forms";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
@@ -23,30 +24,9 @@ export default async function VendorsPage() {
     getVendorPayments(),
   ]);
 
-  // Vendor cost of a bill = sum of qty × per-unit purchase value
-  // over its lines (stored as purchase_rate_at_sale).
-  const costByInvoice = new Map<string, number>();
-  for (const it of items) {
-    costByInvoice.set(
-      it.invoice_id,
-      (costByInvoice.get(it.invoice_id) ?? 0) + it.qty * it.purchase_rate_at_sale,
-    );
-  }
-
-  const totalsByVendor = new Map<string, { cost: number; paid: number; records: number }>();
-  for (const inv of invoices) {
-    if (!inv.vendor_id) continue;
-    const entry = totalsByVendor.get(inv.vendor_id) ?? { cost: 0, paid: 0, records: 0 };
-    entry.cost += costByInvoice.get(inv.id) ?? 0;
-    entry.records += 1;
-    totalsByVendor.set(inv.vendor_id, entry);
-  }
-  for (const p of payments) {
-    if (p.status !== "active") continue;
-    const entry = totalsByVendor.get(p.vendor_id) ?? { cost: 0, paid: 0, records: 0 };
-    entry.paid += p.amount;
-    totalsByVendor.set(p.vendor_id, entry);
-  }
+  // One shared formula for the list and the Excel export, so the
+  // two can never disagree (see lib/vendor-math.ts).
+  const totalsByVendor = vendorTotals(invoices, items, payments);
 
   return (
     <div>
@@ -86,7 +66,7 @@ export default async function VendorsPage() {
             <tbody>
               {vendors.map((v) => {
                 const totals = totalsByVendor.get(v.id) ?? { cost: 0, paid: 0, records: 0 };
-                const pending = Math.max(0, totals.cost - totals.paid);
+                const pending = vendorPending(totals);
                 return (
                   <tr key={v.id} className={`${rowCls} ${!v.is_active ? "opacity-60" : ""}`}>
                     <td className="py-2 pr-3 font-semibold">
