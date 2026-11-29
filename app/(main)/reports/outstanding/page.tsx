@@ -77,6 +77,13 @@ export default async function OutstandingReportPage({
         <button type="submit" className={filterButtonClass}>
           Show
         </button>
+        <a
+          href="/api/outstanding/export"
+          className={filterButtonClass}
+          title="Downloads every party with balance > 0 as an Excel sheet"
+        >
+          Export Excel
+        </a>
       </form>
 
       {shown.length === 0 ? (

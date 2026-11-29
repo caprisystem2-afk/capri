@@ -1,0 +1,181 @@
+// Pure-node fixtures for the Outstanding + Vendors Excel exports.
+// No browser, no database, no credentials: imports the app's own
+// lib modules (Node 24 strips their types directly) and checks the
+// sheets the user asked for last night — the client list (payments
+// to receive) and the supplier list (payments to pay).
+//  1. Outstanding: only balance > 0, largest first, rupees not paisa,
+//     Total row sums, empty list returns headers only
+//  2. Vendors: pending clamped at 0, voided payments excluded,
+//     deactivated vendors marked, Total row sums, empty list
+//     returns headers only
+//  3. vendorTotals(): bill cost is qty × purchase value, bills
+//     without a vendor are skipped
+// Exits non-zero on any failure.
+// Run:  NODE_PATH=$PWD/node_modules node --import ./tests/ts-register.mjs tests/list-exports.mjs
+
+import * as XLSX from "xlsx";
+import {
+  OUTSTANDING_EXCEL_HEADERS,
+  OUTSTANDING_EXCEL_SHEET_NAME,
+  VENDORS_EXCEL_HEADERS,
+  VENDORS_EXCEL_SHEET_NAME,
+  buildOutstandingExportRows,
+  buildOutstandingExportWorkbook,
+  buildVendorsExportRows,
+  buildVendorsExportWorkbook,
+} from "../lib/list-exports";
+import { vendorTotals } from "../lib/vendor-math";
+
+let failures = 0;
+function check(name, ok, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`);
+  if (!ok) failures += 1;
+}
+function eq(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// ---- Outstanding ----
+
+const outstandingRows = [
+  { party: { name: "Ali Traders" }, totalBills: 3500000, paymentsReceived: 1000000, balance: 2500000 },
+  { party: { name: "Bilal Store" }, totalBills: 500000, paymentsReceived: 500000, balance: 0 },
+  { party: { name: "Chaudhry Sons" }, totalBills: 200000, paymentsReceived: 500000, balance: -300000 },
+  { party: { name: "Danish Traders" }, totalBills: 800000, paymentsReceived: 300000, balance: 500000 },
+];
+
+const oRows = buildOutstandingExportRows(outstandingRows);
+check(
+  "outstanding headers are the report columns",
+  eq(oRows[0], [...OUTSTANDING_EXCEL_HEADERS]),
+  JSON.stringify(oRows[0]),
+);
+check(
+  "outstanding keeps only balance > 0 (paid-up and credit parties out)",
+  oRows.length === 4,
+  `${oRows.length} rows`,
+);
+check(
+  "outstanding is largest balance first",
+  oRows[1][0] === "Ali Traders" && oRows[2][0] === "Danish Traders",
+  JSON.stringify(oRows.map((r) => r[0])),
+);
+check(
+  "outstanding amounts are rupees, not paisa",
+  eq(oRows[1], ["Ali Traders", 35000, 10000, 25000]),
+  JSON.stringify(oRows[1]),
+);
+check(
+  "outstanding Total row sums the shown rows",
+  eq(oRows[3], ["Total", 43000, 13000, 30000]),
+  JSON.stringify(oRows[3]),
+);
+check(
+  "outstanding empty list returns headers only",
+  eq(buildOutstandingExportRows([]), [[...OUTSTANDING_EXCEL_HEADERS]]),
+);
+check(
+  "outstanding workbook has the Outstanding sheet",
+  buildOutstandingExportWorkbook(outstandingRows).SheetNames.includes(
+    OUTSTANDING_EXCEL_SHEET_NAME,
+  ),
+);
+
+// ---- Vendors ----
+
+const vendors = [
+  { id: "v1", name: "Umar Ahmad", company_name: "Tricky Tech", phone: "03001234567", is_active: true },
+  { id: "v2", name: "Old Supplier", company_name: null, phone: null, is_active: false },
+  { id: "v3", name: "No Bills Yet", company_name: "Fresh Co", phone: "03007654321", is_active: true },
+];
+const invoices = [
+  { id: "inv1", vendor_id: "v1" },
+  { id: "inv2", vendor_id: "v1" },
+  { id: "inv3", vendor_id: null },
+  { id: "inv4", vendor_id: "v2" },
+];
+const items = [
+  { invoice_id: "inv1", qty: 100, purchase_rate_at_sale: 12000 },
+  { invoice_id: "inv2", qty: 10, purchase_rate_at_sale: 5000 },
+  { invoice_id: "inv3", qty: 5, purchase_rate_at_sale: 99900 },
+  { invoice_id: "inv4", qty: 2, purchase_rate_at_sale: 10000 },
+];
+const payments = [
+  { vendor_id: "v1", amount: 1000000, status: "active" },
+  { vendor_id: "v1", amount: 500000, status: "voided" },
+  { vendor_id: "v2", amount: 30000, status: "active" },
+];
+
+const totals = vendorTotals(invoices, items, payments);
+check(
+  "vendorTotals: bill cost is qty × purchase value (100×120 + 10×50)",
+  totals.get("v1").cost === 1250000 && totals.get("v1").records === 2,
+  JSON.stringify(totals.get("v1")),
+);
+check(
+  "vendorTotals: bills without a vendor are skipped (only v1 and v2 have totals)",
+  totals.size === 2,
+  `${totals.size} vendors`,
+);
+check(
+  "vendorTotals: only active payments count",
+  totals.get("v1").paid === 1000000,
+  `${totals.get("v1").paid}`,
+);
+
+const vRows = buildVendorsExportRows(vendors, totals);
+check(
+  "vendors headers are the page columns",
+  eq(vRows[0], [...VENDORS_EXCEL_HEADERS]),
+  JSON.stringify(vRows[0]),
+);
+check(
+  "vendors row shows rupees and the pending (12500 cost, 10000 paid, 2500 pending)",
+  eq(vRows[1], ["Umar Ahmad", "Tricky Tech", "03001234567", "Active", 12500, 10000, 2500, 2]),
+  JSON.stringify(vRows[1]),
+);
+check(
+  "vendors pending is clamped at 0 when overpaid (200 cost, 300 paid)",
+  eq(vRows[2], ["Old Supplier", "", "", "Deactivated", 200, 300, 0, 1]),
+  JSON.stringify(vRows[2]),
+);
+check(
+  "vendors with no bills show zeros",
+  eq(vRows[3], ["No Bills Yet", "Fresh Co", "03007654321", "Active", 0, 0, 0, 0]),
+  JSON.stringify(vRows[3]),
+);
+check(
+  "vendors Total row sums cost, paid, pending and bills",
+  eq(vRows[4], ["Total", "", "", "", 12700, 10300, 2500, 3]),
+  JSON.stringify(vRows[4]),
+);
+check(
+  "vendors empty list returns headers only",
+  eq(buildVendorsExportRows([], new Map()), [[...VENDORS_EXCEL_HEADERS]]),
+);
+check(
+  "vendors workbook has the Vendors sheet",
+  buildVendorsExportWorkbook(vendors, totals).SheetNames.includes(
+    VENDORS_EXCEL_SHEET_NAME,
+  ),
+);
+
+// A workbook written to bytes parses back with the same rows.
+const bytes = XLSX.write(buildOutstandingExportWorkbook(outstandingRows), {
+  type: "buffer",
+  bookType: "xlsx",
+});
+const parsed = XLSX.read(bytes, { type: "buffer" });
+const sheetRows = XLSX.utils.sheet_to_json(parsed.Sheets[OUTSTANDING_EXCEL_SHEET_NAME], {
+  header: 1,
+});
+check(
+  "outstanding workbook round-trips through real xlsx bytes",
+  eq(sheetRows, oRows),
+);
+
+if (failures > 0) {
+  console.log(`LIST-EXPORTS: ${failures} check(s) failed.`);
+  process.exit(1);
+}
+console.log("\nLIST-EXPORTS: all checks passed.");

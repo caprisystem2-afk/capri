@@ -9,6 +9,7 @@ import { getAllVendors, getInvoiceItems, getInvoices, getVendorPayments } from "
 import { formatRs } from "@/lib/money";
 import { vendorPending, vendorTotals } from "@/lib/vendor-math";
 import { AddVendorModal, DeleteVendorButton, EditVendorModal, ReactivateVendorButton } from "./forms";
+import { btnSecondary } from "@/components/form-styles";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,16 @@ export default async function VendorsPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-black">Vendors</h1>
-        <AddVendorModal />
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/api/vendors/export"
+            className={btnSecondary}
+            title="Downloads every vendor with total cost, paid and pending as an Excel sheet"
+          >
+            Export Excel
+          </a>
+          <AddVendorModal />
+        </div>
       </div>
       <p className="mt-1 text-sm text-gray-600">
         {vendors.length} vendor{vendors.length === 1 ? "" : "s"}. Vendors are the
