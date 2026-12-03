@@ -17,12 +17,23 @@ import * as XLSX from "xlsx";
 import {
   OUTSTANDING_EXCEL_HEADERS,
   OUTSTANDING_EXCEL_SHEET_NAME,
+  PAYABLE_EXCEL_HEADERS,
+  PAYABLE_EXCEL_SHEET_NAME,
+  STOCK_SHEET_HEADERS,
+  STOCK_SHEET_NAME,
   VENDORS_EXCEL_HEADERS,
   VENDORS_EXCEL_SHEET_NAME,
   buildOutstandingExportRows,
   buildOutstandingExportWorkbook,
+  buildPayableExportRows,
+  buildPayableExportWorkbook,
+  buildStockSheetRows,
+  buildStockSheetWorkbook,
   buildVendorsExportRows,
   buildVendorsExportWorkbook,
+  payableVendors,
+  receivableRows,
+  stockSheetRows,
 } from "../lib/list-exports";
 import { vendorTotals } from "../lib/vendor-math";
 
@@ -172,6 +183,137 @@ const sheetRows = XLSX.utils.sheet_to_json(parsed.Sheets[OUTSTANDING_EXCEL_SHEET
 check(
   "outstanding workbook round-trips through real xlsx bytes",
   eq(sheetRows, oRows),
+);
+
+// ---- Receivable list (Parties page section) ----
+
+const receivable = receivableRows(outstandingRows);
+check(
+  "receivable list keeps only balance > 0, largest first",
+  eq(receivable.map((r) => r.party.name), ["Ali Traders", "Danish Traders"]),
+  JSON.stringify(receivable.map((r) => r.party.name)),
+);
+check(
+  "receivable total is the sum of the shown balances (25000 + 5000)",
+  receivable.reduce((sum, r) => sum + r.balance, 0) === 3000000,
+);
+
+// ---- Payable list (Vendors page section + export) ----
+
+const payable = payableVendors(vendors, totals);
+check(
+  "payable list keeps only pending > 0 (overpaid and no-bill vendors out)",
+  eq(payable.map((p) => p.vendor.name), ["Umar Ahmad"]),
+  JSON.stringify(payable.map((p) => p.vendor.name)),
+);
+
+const payableVendorsFixture = [
+  { id: "p1", name: "Small Supplier", company_name: null, phone: null, is_active: true },
+  { id: "p2", name: "Big Supplier", company_name: "Big Co", phone: "03009999999", is_active: true },
+  { id: "p3", name: "Paid Supplier", company_name: null, phone: null, is_active: true },
+];
+const payableTotals = new Map([
+  ["p1", { cost: 100000, paid: 40000, records: 1 }],
+  ["p2", { cost: 900000, paid: 100000, records: 3 }],
+  ["p3", { cost: 50000, paid: 50000, records: 1 }],
+]);
+const pRows = buildPayableExportRows(payableVendorsFixture, payableTotals);
+check(
+  "payable headers are the payable-list columns",
+  eq(pRows[0], [...PAYABLE_EXCEL_HEADERS]),
+  JSON.stringify(pRows[0]),
+);
+check(
+  "payable is largest amount first (8000 before 600)",
+  pRows[1][0] === "Big Supplier" && pRows[2][0] === "Small Supplier",
+  JSON.stringify(pRows.map((r) => r[0])),
+);
+check(
+  "payable row shows rupees (9000 cost, 1000 paid, 8000 payable)",
+  eq(pRows[1], ["Big Supplier", "Big Co", "03009999999", 9000, 1000, 8000, 3]),
+  JSON.stringify(pRows[1]),
+);
+check(
+  "payable Total row sums the shown rows",
+  eq(pRows[3], ["Total", "", "", 10000, 1400, 8600, 4]),
+  JSON.stringify(pRows[3]),
+);
+check(
+  "payable empty list returns headers only",
+  eq(buildPayableExportRows([], new Map()), [[...PAYABLE_EXCEL_HEADERS]]),
+);
+check(
+  "payable workbook has the Payable sheet",
+  buildPayableExportWorkbook(payableVendorsFixture, payableTotals).SheetNames.includes(
+    PAYABLE_EXCEL_SHEET_NAME,
+  ),
+);
+
+// ---- Stock sheet ----
+
+const products = [
+  { id: "pr1", code: "B2", name: "Beta Item", unit: "pcs", opening_stock: 0, low_stock_level: 10, is_active: true },
+  { id: "pr2", code: "A1", name: "Alpha Item", unit: "kg", opening_stock: 50, low_stock_level: null, is_active: true },
+  { id: "pr3", code: "C3", name: "Old Item", unit: "pcs", opening_stock: 5, low_stock_level: null, is_active: false },
+];
+const stockMap = new Map([["pr1", 8], ["pr2", 120], ["pr3", 5]]);
+
+const sheetLines = stockSheetRows(products, stockMap);
+check(
+  "stock sheet lists active products only, sorted by name",
+  eq(sheetLines.map((r) => r.product.name), ["Alpha Item", "Beta Item"]),
+  JSON.stringify(sheetLines.map((r) => r.product.name)),
+);
+check(
+  "stock sheet flags low stock at or below the level (8 <= 10)",
+  sheetLines[1].low === true && sheetLines[0].low === false,
+);
+
+const sRows = buildStockSheetRows(products, stockMap, "Capri Traders", "04 Dec 2026");
+check(
+  "stock sheet starts with business name, title and date",
+  eq(sRows[0], ["Capri Traders"]) && eq(sRows[1], ["Stock Sheet"]) && eq(sRows[2], ["Date: 04 Dec 2026"]),
+  JSON.stringify(sRows.slice(0, 3)),
+);
+check(
+  "stock sheet headers follow the title block",
+  eq(sRows[4], [...STOCK_SHEET_HEADERS]),
+  JSON.stringify(sRows[4]),
+);
+check(
+  "stock sheet rows carry serial, qty and status",
+  eq(sRows[5], [1, "Alpha Item", "A1", "kg", 120, "OK"]) &&
+    eq(sRows[6], [2, "Beta Item", "B2", "pcs", 8, "Low stock"]),
+  JSON.stringify(sRows.slice(5, 7)),
+);
+check(
+  "stock sheet Total row sums the quantities (120 + 8)",
+  eq(sRows[7], ["", "Total", "", "", 128, ""]),
+  JSON.stringify(sRows[7]),
+);
+check(
+  "stock sheet with no products has title and headers only",
+  buildStockSheetRows([], new Map(), "Capri Traders", "04 Dec 2026").length === 5,
+);
+check(
+  "stock sheet workbook has the Stock Sheet sheet",
+  buildStockSheetWorkbook(products, stockMap, "Capri Traders", "04 Dec 2026").SheetNames.includes(
+    STOCK_SHEET_NAME,
+  ),
+);
+
+const sBytes = XLSX.write(
+  buildStockSheetWorkbook(products, stockMap, "Capri Traders", "04 Dec 2026"),
+  { type: "buffer", bookType: "xlsx" },
+);
+const sParsed = XLSX.read(sBytes, { type: "buffer" });
+const sSheetRows = XLSX.utils.sheet_to_json(sParsed.Sheets[STOCK_SHEET_NAME], {
+  header: 1,
+});
+check(
+  "stock sheet workbook round-trips through real xlsx bytes",
+  eq(sSheetRows[5], sRows[5]) && eq(sSheetRows[7], sRows[7]),
+  JSON.stringify(sSheetRows[7]),
 );
 
 if (failures > 0) {
