@@ -8,6 +8,7 @@ import Link from "next/link";
 import { getAllVendors, getInvoiceItems, getInvoices, getVendorPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { vendorPending, vendorTotals } from "@/lib/vendor-math";
+import { payableVendors } from "@/lib/list-exports";
 import { AddVendorModal, DeleteVendorButton, EditVendorModal, ReactivateVendorButton } from "./forms";
 import { btnSecondary } from "@/components/form-styles";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
@@ -28,6 +29,11 @@ export default async function VendorsPage() {
   // One shared formula for the list and the Excel export, so the
   // two can never disagree (see lib/vendor-math.ts).
   const totalsByVendor = vendorTotals(invoices, items, payments);
+
+  // Payments Payable: suppliers the business still has to pay,
+  // largest amount first — the same list the Payable export carries.
+  const payable = payableVendors(vendors, totalsByVendor);
+  const totalPayable = payable.reduce((sum, p) => sum + p.pending, 0);
 
   return (
     <div>
@@ -110,6 +116,84 @@ export default async function VendorsPage() {
           </table>
         </div>
       )}
+
+      <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-black">Payments Payable</h2>
+          <a
+            href="/api/vendors/export?payable=1"
+            className={btnSecondary}
+            title="Downloads this list as an Excel sheet"
+          >
+            Download Excel
+          </a>
+        </div>
+        <p className="mt-1 text-sm text-gray-600">
+          Suppliers whose payments are still to be made, largest amount first.
+        </p>
+        {payable.length === 0 ? (
+          <p className="mt-3 text-sm text-gray-600">
+            No payments payable — every supplier is fully paid.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className={tableCls}>
+              <thead>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Supplier</th>
+                  <th className={thCls}>Company</th>
+                  <th className={thCls}>Phone</th>
+                  <th className={thNumCls}>Total cost</th>
+                  <th className={thNumCls}>Total paid</th>
+                  <th className={thNumCls}>Amount Payable</th>
+                  <th className={thNumCls}>Bills</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payable.map((p) => (
+                  <tr key={p.vendor.id} className={rowCls}>
+                    <td className="py-2 pr-3 font-semibold">
+                      <Link href={`/vendors/${p.vendor.id}`} className="text-[#023f30] underline">
+                        {p.vendor.name}
+                      </Link>
+                      {!p.vendor.is_active && (
+                        <span className="ml-2 font-normal text-gray-500">Deactivated</span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3">{p.vendor.company_name ?? "—"}</td>
+                    <td className="py-2 pr-3">{p.vendor.phone ?? "—"}</td>
+                    <td className={tdNumCls}>{formatRs(p.totals.cost)}</td>
+                    <td className={tdNumCls}>{formatRs(p.totals.paid)}</td>
+                    <td className={`${tdNumCls} font-semibold text-black`}>
+                      {formatRs(p.pending)}
+                    </td>
+                    <td className={tdNumCls}>{p.totals.records}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold text-black">
+                  <td className="py-2 pr-3">
+                    Total ({payable.length} supplier{payable.length === 1 ? "" : "s"})
+                  </td>
+                  <td className="py-2 pr-3"></td>
+                  <td className="py-2 pr-3"></td>
+                  <td className={tdNumCls}>
+                    {formatRs(payable.reduce((sum, p) => sum + p.totals.cost, 0))}
+                  </td>
+                  <td className={tdNumCls}>
+                    {formatRs(payable.reduce((sum, p) => sum + p.totals.paid, 0))}
+                  </td>
+                  <td className={tdNumCls}>{formatRs(totalPayable)}</td>
+                  <td className={tdNumCls}>
+                    {payable.reduce((sum, p) => sum + p.totals.records, 0)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

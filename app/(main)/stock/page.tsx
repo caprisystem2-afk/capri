@@ -83,6 +83,13 @@ export default async function StockPage({
         <h1 className="text-2xl font-bold text-black">Stock</h1>
         <div className="flex flex-wrap gap-2">
           <AddProductModal />
+          <a
+            href="/api/stock/sheet"
+            className={btnSecondary}
+            title="Downloads the stock sheet: every product with its available quantity"
+          >
+            Stock Sheet
+          </a>
           <a href="/api/stock/export" className={btnSecondary}>
             Export Excel
           </a>
@@ -156,6 +163,17 @@ export default async function StockPage({
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr className="font-bold text-black">
+                  <td className="py-2 pr-3">Total</td>
+                  <td className="py-2 pr-3"></td>
+                  <td className={tdNumCls}>
+                    {shown
+                      .reduce((sum, p) => sum + (stockMap.get(p.id) ?? 0), 0)
+                      .toLocaleString("en-US")}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}

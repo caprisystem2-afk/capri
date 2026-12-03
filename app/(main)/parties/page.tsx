@@ -5,11 +5,12 @@
 import Link from "next/link";
 import { getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
-import { partyBalance, partyTotals } from "@/lib/calc";
+import { partyBalance, partyOutstandingRows, partyTotals } from "@/lib/calc";
+import { receivableRows } from "@/lib/list-exports";
 import { deletePartyAction, reactivatePartyAction } from "@/app/actions/parties";
 import { AddPartyModal, EditPartyModal } from "./forms";
 import { ReceivePaymentModal } from "../payments/forms";
-import { btnDangerSm, btnSecondarySm } from "@/components/form-styles";
+import { btnDangerSm, btnSecondary, btnSecondarySm } from "@/components/form-styles";
 import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +59,11 @@ export default async function PartiesPage({
     const [t, balance] = await Promise.all([partyTotals(p.id), partyBalance(p.id)]);
     totals.set(p.id, { ...t, balance });
   }
+
+  // Payments Receivable: every client who still has to pay us,
+  // largest amount first — the same list the Excel export carries.
+  const receivable = receivableRows(await partyOutstandingRows());
+  const totalReceivable = receivable.reduce((sum, r) => sum + r.balance, 0);
 
   return (
     <div>
@@ -177,6 +183,80 @@ export default async function PartiesPage({
           A party with bills or payments cannot be deleted — Delete deactivates it instead, so its
           history stays intact.
         </p>
+      </Section>
+
+      <Section
+        title="Payments Receivable"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <a
+              href="/api/outstanding/export"
+              className={btnSecondary}
+              title="Downloads this list as an Excel sheet"
+            >
+              Download Excel
+            </a>
+            <Link href="/reports/outstanding" className={btnSecondary}>
+              Full report
+            </Link>
+          </div>
+        }
+      >
+        <p className="mt-1 text-sm text-gray-600">
+          Clients whose payments are still to be received, largest amount first.
+        </p>
+        {receivable.length === 0 ? (
+          <p className="mt-3 text-sm text-gray-600">
+            No payments receivable — every client is fully paid.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className={tableCls}>
+              <thead>
+                <tr className={headRowCls}>
+                  <th className={thCls}>Client</th>
+                  <th className={thCls}>Phone</th>
+                  <th className={thNumCls}>Total Bills</th>
+                  <th className={thNumCls}>Payments Received</th>
+                  <th className={thNumCls}>Amount Receivable</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receivable.map((r) => (
+                  <tr key={r.party.id} className={rowCls}>
+                    <td className="py-2 pr-3 font-semibold text-black">
+                      <Link href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
+                        {r.party.name}
+                      </Link>
+                      {r.party.city ? ` (${r.party.city})` : ""}
+                    </td>
+                    <td className="py-2 pr-3">{r.party.phone || "—"}</td>
+                    <td className={tdNumCls}>{formatRs(r.totalBills)}</td>
+                    <td className={tdNumCls}>{formatRs(r.paymentsReceived)}</td>
+                    <td className={`${tdNumCls} font-semibold text-black`}>
+                      {formatRs(r.balance)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold text-black">
+                  <td className="py-2 pr-3">
+                    Total ({receivable.length} client{receivable.length === 1 ? "" : "s"})
+                  </td>
+                  <td className="py-2 pr-3"></td>
+                  <td className={tdNumCls}>
+                    {formatRs(receivable.reduce((sum, r) => sum + r.totalBills, 0))}
+                  </td>
+                  <td className={tdNumCls}>
+                    {formatRs(receivable.reduce((sum, r) => sum + r.paymentsReceived, 0))}
+                  </td>
+                  <td className={tdNumCls}>{formatRs(totalReceivable)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </Section>
     </div>
   );
