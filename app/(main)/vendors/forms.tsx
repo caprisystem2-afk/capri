@@ -73,8 +73,10 @@ export function VendorForm({
     initialState,
   );
   useEffect(() => {
-    if (state.ok) onSuccess?.();
-  }, [state.ok, onSuccess]);
+    // Stay open when the save carried a warning the user must read
+    // (opening balance not saved yet, before the SQL update runs).
+    if (state.ok && !state.message.includes("not saved yet")) onSuccess?.();
+  }, [state.ok, state.message, onSuccess]);
   return (
     <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {vendor && <input type="hidden" name="id" value={vendor.id} />}
@@ -105,6 +107,20 @@ export function VendorForm({
           className={inputCls}
           placeholder="Optional"
         />
+      </label>
+      <label className={labelCls}>
+        Opening (Previous) Balance (Rs.)
+        <input
+          name="opening_balance"
+          type="number"
+          min="0"
+          step="0.01"
+          defaultValue={vendor ? vendor.opening_balance / 100 : "0"}
+          className={inputCls}
+        />
+        <span className="mt-1 block text-xs font-normal text-gray-500">
+          Amount already owed to this vendor before the first bill here.
+        </span>
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
@@ -272,7 +288,7 @@ export function VendorRecordPaymentForm({
   const selected = bills.find((b) => b.id === selectedId) ?? bills[0] ?? null;
 
   if (bills.length === 0 || !selected) {
-    return <p className="text-sm text-gray-600">All vendor costs for this vendor are fully paid. Nothing is pending.</p>;
+    return <p className="text-sm text-gray-600">All bills for this vendor are fully paid — there is no bill left to pay against.</p>;
   }
 
   return (

@@ -36,6 +36,28 @@ const NO_ORG = "No organization linked to this account. Link your login in Supab
 
 const PAYMENT_METHODS = ["Cash", "Bank Transfer", "Other"] as const;
 
+/** True when the live database has no vendors.opening_balance
+ *  column yet (PostgREST PGRST204 / Postgres 42703): the write is
+ *  retried without the column so vendor entry keeps working until
+ *  capri-vendor-opening-balance.sql is run in Supabase. */
+function isMissingOpeningBalanceColumn(error: {
+  code?: string;
+  message?: string;
+}): boolean {
+  const message = error.message ?? "";
+  return (
+    message.includes("opening_balance") &&
+    (error.code === "PGRST204" ||
+      error.code === "42703" ||
+      message.includes("column"))
+  );
+}
+
+const OPENING_NOT_SAVED_NOTE =
+  " Note: the opening balance was not saved yet — run " +
+  "capri-vendor-opening-balance.sql in Supabase, then edit this " +
+  "vendor to set it.";
+
 function validDate(raw: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
@@ -56,24 +78,43 @@ export async function addVendorAction(
   const name = String(formData.get("name") ?? "").trim();
   const companyName = String(formData.get("company_name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
+  const openingBalance = parseAmountInput(
+    String(formData.get("opening_balance") ?? ""),
+  );
   if (!name) return fail("Vendor name is required.");
+  if (openingBalance === null) {
+    return fail("Opening balance must be a valid amount (0 or more).");
+  }
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
 
   const supabase = await createClient();
-  const { error } = await supabase.from("vendors").insert({
+  const base = {
     organization_id: orgId,
     name,
     company_name: companyName === "" ? null : companyName,
     phone: phone === "" ? null : phone,
     is_active: true,
-  });
+  };
+  let { error } = await supabase
+    .from("vendors")
+    .insert({ ...base, opening_balance: openingBalance });
+  let openingSaved = true;
+  if (error && isMissingOpeningBalanceColumn(error)) {
+    // Live database without the column yet: save the vendor
+    // without it rather than failing the entry.
+    ({ error } = await supabase.from("vendors").insert(base));
+    openingSaved = false;
+  }
   if (error) return fail(error.message);
 
   revalidatePath("/vendors");
   revalidatePath("/");
-  return done(`Vendor "${name}" added.`);
+  return done(
+    `Vendor "${name}" added.` +
+      (!openingSaved && openingBalance > 0 ? OPENING_NOT_SAVED_NOTE : ""),
+  );
 }
 
 export async function updateVendorAction(
@@ -85,28 +126,51 @@ export async function updateVendorAction(
   const name = String(formData.get("name") ?? "").trim();
   const companyName = String(formData.get("company_name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
+  const openingBalance = parseAmountInput(
+    String(formData.get("opening_balance") ?? ""),
+  );
   if (!id) return fail("Missing vendor.");
   if (!name) return fail("Vendor name is required.");
+  if (openingBalance === null) {
+    return fail("Opening balance must be a valid amount (0 or more).");
+  }
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
 
   const supabase = await createClient();
-  const { data: updated, error } = await supabase
+  const base = {
+    name,
+    company_name: companyName === "" ? null : companyName,
+    phone: phone === "" ? null : phone,
+  };
+  let { data: updated, error } = await supabase
     .from("vendors")
-    .update({
-      name,
-      company_name: companyName === "" ? null : companyName,
-      phone: phone === "" ? null : phone,
-    })
+    .update({ ...base, opening_balance: openingBalance })
     .eq("id", id)
     .eq("organization_id", orgId)
     .select()
     .single();
+  let openingSaved = true;
+  if (error && isMissingOpeningBalanceColumn(error)) {
+    // Live database without the column yet: save the rest of the
+    // edit rather than failing it.
+    ({ data: updated, error } = await supabase
+      .from("vendors")
+      .update(base)
+      .eq("id", id)
+      .eq("organization_id", orgId)
+      .select()
+      .single());
+    openingSaved = false;
+  }
   if (error || !updated) return fail("Vendor not found.");
 
   revalidateVendorPages(id);
-  return done(`Vendor "${name}" updated.`);
+  return done(
+    `Vendor "${name}" updated.` +
+      (!openingSaved && openingBalance > 0 ? OPENING_NOT_SAVED_NOTE : ""),
+  );
 }
 
 /**

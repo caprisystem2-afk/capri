@@ -75,6 +75,14 @@ export async function getParties(): Promise<Party[]> {
   return rows<Party>("parties");
 }
 
+/** Vendors as stored before the opening_balance column existed
+ *  come back without it (select * simply omits a missing column):
+ *  treat a missing opening balance as 0 so the app keeps working
+ *  on the live database until the column is added. */
+function normalizeVendor(row: Vendor): Vendor {
+  return { ...row, opening_balance: row.opening_balance ?? 0 };
+}
+
 /** Active vendors only: a deactivated vendor is hidden from the
  *  New Bill picker — deleting a vendor means "done with this
  *  vendor", never deleting history: old bills keep their vendor_id
@@ -82,7 +90,7 @@ export async function getParties(): Promise<Party[]> {
  *  getAllVendors(), so a deactivated vendor can still be found
  *  and reactivated. */
 export async function getVendors(): Promise<Vendor[]> {
-  const vendors = await rows<Vendor>("vendors");
+  const vendors = (await rows<Vendor>("vendors")).map(normalizeVendor);
   return vendors.filter((v) => v.is_active);
 }
 
@@ -92,7 +100,7 @@ export async function getVendors(): Promise<Vendor[]> {
  *  which must carry deactivated vendors too. Never use it for the
  *  New Bill picker: a deactivated vendor stays out of new bills. */
 export async function getAllVendors(): Promise<Vendor[]> {
-  return rows<Vendor>("vendors");
+  return (await rows<Vendor>("vendors")).map(normalizeVendor);
 }
 
 export async function getVendorPayments(): Promise<VendorPayment[]> {

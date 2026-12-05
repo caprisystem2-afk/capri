@@ -137,6 +137,11 @@ export interface Vendor {
   company_name: string | null;
   phone: string | null;
   notes: string | null;
+  /** Opening (previous) balance in paisa: money already owed to
+   *  this vendor before the first bill recorded here. Mirrors the
+   *  party opening balance. Rows read before the column existed
+   *  come back as 0 (see lib/db.ts). */
+  opening_balance: number;
   /** Deactivated vendors are hidden from lists and new bills, never
    *  deleted: old bills keep their vendor link. */
   is_active: boolean;
