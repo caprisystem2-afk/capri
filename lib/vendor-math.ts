@@ -125,3 +125,118 @@ export function vendorTotals(
 export function vendorPending(totals: VendorTotals): number {
   return Math.max(0, totals.cost - totals.paid);
 }
+
+/**
+ * A vendor's closing balance (payable): opening balance + total
+ * purchases − payments made. Written as opening + pending so it
+ * always reconciles with the Payments Payable list (closing =
+ * opening + the pending those bills still carry). Payments are
+ * blocked above a bill's remaining balance, so paid never exceeds
+ * cost in practice and the two forms agree.
+ */
+export function vendorClosingBalance(
+  openingBalance: number,
+  totals: VendorTotals,
+): number {
+  return openingBalance + vendorPending(totals);
+}
+
+/** One vendor-ledger row: opening, a purchase (bill) or a payment. */
+export interface VendorLedgerRow {
+  /** YYYY-MM-DD */
+  date: string;
+  description: string;
+  /** Purchase value added by a bill, in paisa; 0 on other rows. */
+  purchase: number;
+  /** Payment made to the vendor, in paisa; 0 on other rows. */
+  payment: number;
+  /** Running payable balance after this row, in paisa. */
+  balance: number;
+}
+
+export interface VendorLedgerBill {
+  date: string;
+  created_at: string;
+  invoice_no: string;
+  /** The bill's vendor cost (sum of line purchase values), paisa. */
+  cost: number;
+}
+
+export interface VendorLedgerPayment {
+  payment_date: string;
+  created_at: string;
+  amount: number;
+  status: "active" | "voided";
+  /** Invoice number of the bill paid against, when known. */
+  invoice_no: string | null;
+}
+
+/**
+ * The vendor ledger, DERIVED from opening balance + bills +
+ * payments — the vendor mirror of the party ledger, so it can
+ * never drift from the bills and payments. Rows are date-wise,
+ * oldest first; the last row's balance is the closing balance
+ * (payable). Voided payments never move the balance (they stay
+ * visible, struck through, in the payment history instead).
+ */
+export function buildVendorLedger(
+  openingBalance: number,
+  openingDate: string,
+  bills: VendorLedgerBill[],
+  payments: VendorLedgerPayment[],
+): VendorLedgerRow[] {
+  const rows: VendorLedgerRow[] = [];
+  let balance = openingBalance;
+  rows.push({
+    date: openingDate,
+    description: "Opening Balance",
+    purchase: openingBalance,
+    payment: 0,
+    balance,
+  });
+
+  const events: {
+    date: string;
+    created_at: string;
+    description: string;
+    purchase: number;
+    payment: number;
+  }[] = [];
+  for (const bill of bills) {
+    events.push({
+      date: bill.date,
+      created_at: bill.created_at,
+      description: `Bill #${bill.invoice_no}`,
+      purchase: bill.cost,
+      payment: 0,
+    });
+  }
+  for (const pay of payments) {
+    if (pay.status !== "active") continue;
+    events.push({
+      date: pay.payment_date,
+      created_at: pay.created_at,
+      description: pay.invoice_no
+        ? `Payment — Bill #${pay.invoice_no}`
+        : "Payment",
+      purchase: 0,
+      payment: pay.amount,
+    });
+  }
+  events.sort((a, b) =>
+    a.date === b.date
+      ? a.created_at.localeCompare(b.created_at)
+      : a.date.localeCompare(b.date),
+  );
+  for (const e of events) {
+    balance += e.purchase - e.payment;
+    rows.push({
+      date: e.date,
+      description: e.description,
+      purchase: e.purchase,
+      payment: e.payment,
+      balance,
+    });
+  }
+  return rows;
+}

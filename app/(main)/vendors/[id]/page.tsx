@@ -1,8 +1,11 @@
-// Vendor detail (Smart View pattern): stat cards, edit + delete,
-// the bills bought from this vendor with their vendor cost, paid,
-// pending and profit, a "Record vendor payment" section that pays
-// one bill with pending > 0, and the vendor payment history with
-// voided rows struck through.
+// Vendor detail (Smart View pattern): balance cards (opening,
+// purchases, paid, closing payable — like the party detail), edit
+// + delete, the bills bought from this vendor with their purchase
+// value, paid, pending and profit, the vendor ledger (opening →
+// bills/payments → closing, derived like the party ledger), a
+// "Record vendor payment" section that pays one bill with pending
+// > 0, and the vendor payment history with voided rows struck
+// through.
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +17,11 @@ import {
   getVendorPayments,
 } from "@/lib/db";
 import { formatRs } from "@/lib/money";
+import {
+  buildVendorLedger,
+  vendorClosingBalance,
+  vendorTotals,
+} from "@/lib/vendor-math";
 import {
   DeleteVendorButton,
   EditVendorModal,
@@ -99,6 +107,35 @@ export default async function VendorDetailPage({
   const totalPaid = billRows.reduce((s, r) => s + r.paid, 0);
   const totalPending = billRows.reduce((s, r) => s + r.pending, 0);
 
+  // Closing balance (payable) from the same shared formula as the
+  // Vendors list: opening + purchases − paid.
+  const totals =
+    vendorTotals(invoices, items, payments).get(id) ??
+    { cost: 0, paid: 0, records: 0 };
+  const closingBalance = vendorClosingBalance(vendor.opening_balance, totals);
+
+  // Vendor ledger: opening → bills/payments → closing, derived
+  // like the party ledger so it can never drift from the records.
+  const ledger = buildVendorLedger(
+    vendor.opening_balance,
+    vendor.created_at.slice(0, 10),
+    myBills.map((inv) => ({
+      date: inv.date,
+      created_at: inv.created_at,
+      invoice_no: inv.invoice_no,
+      cost: costByInvoice.get(inv.id) ?? 0,
+    })),
+    payments
+      .filter((p) => p.vendor_id === id)
+      .map((p) => ({
+        payment_date: p.payment_date,
+        created_at: p.created_at,
+        amount: p.amount,
+        status: p.status,
+        invoice_no: invoiceById.get(p.invoice_id)?.invoice_no ?? null,
+      })),
+  );
+
   const payableBills: PayableBill[] = billRows
     .filter((r) => r.pending > 0)
     .map((r) => ({
@@ -131,20 +168,30 @@ export default async function VendorDetailPage({
         {vendor.phone ? ` — ${vendor.phone}` : ""}
       </p>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded border border-[#cfe3d8] bg-white p-5">
-          <h2 className="text-sm font-semibold text-gray-600">Total cost</h2>
-          <p className="mt-2 text-3xl font-bold text-black">{formatRs(totalCost)}</p>
+          <h2 className="text-sm font-semibold text-gray-600">Opening Balance</h2>
+          <p className="mt-2 text-3xl font-bold text-black">{formatRs(vendor.opening_balance)}</p>
+          <p className="mt-1 text-sm text-gray-600">
+            Already owed before the first bill here.
+          </p>
         </div>
         <div className="rounded border border-[#cfe3d8] bg-white p-5">
-          <h2 className="text-sm font-semibold text-gray-600">Total paid</h2>
+          <h2 className="text-sm font-semibold text-gray-600">Total Purchases</h2>
+          <p className="mt-2 text-3xl font-bold text-black">{formatRs(totalCost)}</p>
+          <p className="mt-1 text-sm text-gray-600">
+            Goods bought from this vendor on bills.
+          </p>
+        </div>
+        <div className="rounded border border-[#cfe3d8] bg-white p-5">
+          <h2 className="text-sm font-semibold text-gray-600">Total Paid</h2>
           <p className="mt-2 text-3xl font-bold text-black">{formatRs(totalPaid)}</p>
         </div>
         <div className="rounded border border-[#cfe3d8] bg-white p-5">
-          <h2 className="text-sm font-semibold text-gray-600">Total pending</h2>
-          <p className="mt-2 text-3xl font-bold text-black">{formatRs(totalPending)}</p>
+          <h2 className="text-sm font-semibold text-gray-600">Closing Balance (Payable)</h2>
+          <p className="mt-2 text-3xl font-bold text-black">{formatRs(closingBalance)}</p>
           <p className="mt-1 text-sm text-gray-600">
-            Still owed to this vendor. Pay it below, or from each bill.
+            Opening + purchases − paid. Still owed to this vendor.
           </p>
         </div>
       </div>
@@ -171,7 +218,7 @@ export default async function VendorDetailPage({
                   <th className={thCls}>Party</th>
                   <th className={thCls}>Vendor ref.</th>
                   <th className={thNumCls}>Sale total</th>
-                  <th className={thNumCls}>Vendor cost</th>
+                  <th className={thNumCls}>Purchase</th>
                   <th className={thNumCls}>Paid</th>
                   <th className={thNumCls}>Pending</th>
                   <th className={thNumCls}>Profit</th>
@@ -220,7 +267,54 @@ export default async function VendorDetailPage({
         )}
       </Section>
 
+      <Section title="Vendor Ledger">
+        <p className="mt-1 text-sm text-gray-600">
+          Opening balance, then every bill bought from this vendor and every
+          payment made, oldest first. The last balance is the closing balance
+          (payable).
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <table className={tableCls}>
+            <thead>
+              <tr className={headRowCls}>
+                <th className={thCls}>Date</th>
+                <th className={thCls}>Description</th>
+                <th className={thNumCls}>Purchase (Bill)</th>
+                <th className={thNumCls}>Payment</th>
+                <th className={thNumCls}>Running Balance (Payable)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.map((row, i) => (
+                <tr key={i} className={rowCls}>
+                  <td className="py-2 pr-3">{row.date}</td>
+                  <td className="py-2 pr-3">{row.description}</td>
+                  <td className={tdNumCls}>{row.purchase > 0 ? formatRs(row.purchase) : "—"}</td>
+                  <td className={tdNumCls}>{row.payment > 0 ? formatRs(row.payment) : "—"}</td>
+                  <td className={`${tdNumCls} font-semibold text-black`}>
+                    {formatRs(row.balance)}
+                  </td>
+                </tr>
+              ))}
+              <tr className="font-bold text-black">
+                <td colSpan={4} className="py-2 pr-3">
+                  Closing Balance (Payable)
+                </td>
+                <td className={tdNumCls}>{formatRs(closingBalance)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
       <Section title="Record vendor payment">
+        {payableBills.length === 0 && closingBalance > 0 && (
+          <p className="mt-3 text-sm text-gray-600">
+            Every bill for this vendor is fully paid. The remaining{" "}
+            {formatRs(closingBalance)} is the opening balance — payments on
+            this screen are made against bills.
+          </p>
+        )}
         <div className="mt-3">
           <VendorRecordPaymentForm vendorId={vendor.id} bills={payableBills} />
         </div>

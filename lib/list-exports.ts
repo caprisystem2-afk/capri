@@ -10,7 +10,7 @@
 import * as XLSX from "xlsx";
 import type { OutstandingRow } from "./calc";
 import type { Product, Vendor } from "./types";
-import { vendorPending, type VendorTotals } from "./vendor-math";
+import { vendorClosingBalance, type VendorTotals } from "./vendor-math";
 
 /** Paisa → rupees, as a plain number for the sheet. */
 function rs(paisa: number): number {
@@ -87,42 +87,48 @@ export const VENDORS_EXCEL_HEADERS = [
   "Company",
   "Phone",
   "Status",
-  "Total cost (Rs)",
-  "Total paid (Rs)",
-  "Total pending (Rs)",
+  "Opening Balance (Rs)",
+  "Total Purchases (Rs)",
+  "Paid (Rs)",
+  "Closing Balance — Payable (Rs)",
   "Bills",
 ] as const;
 
 /**
  * Export rows: the header first, then one row per vendor (in the
- * same order as the Vendors page), then a Total row. Pending is
- * clamped at 0, like the page. An empty list returns headers only.
+ * same order as the Vendors page), then a Total row. The closing
+ * balance is opening + purchases − paid (never below the opening
+ * balance while bills are unpaid), like the page. An empty list
+ * returns headers only.
  */
 export function buildVendorsExportRows(
   vendors: Vendor[],
   totalsByVendor: Map<string, VendorTotals>,
 ): unknown[][] {
   const out: unknown[][] = [[...VENDORS_EXCEL_HEADERS]];
+  let totalOpening = 0;
   let totalCost = 0;
   let totalPaid = 0;
-  let totalPending = 0;
+  let totalClosing = 0;
   let totalRecords = 0;
   for (const v of vendors) {
     const totals = totalsByVendor.get(v.id) ?? { cost: 0, paid: 0, records: 0 };
-    const pending = vendorPending(totals);
+    const closing = vendorClosingBalance(v.opening_balance, totals);
     out.push([
       v.name,
       v.company_name ?? "",
       v.phone ?? "",
       v.is_active ? "Active" : "Deactivated",
+      rs(v.opening_balance),
       rs(totals.cost),
       rs(totals.paid),
-      rs(pending),
+      rs(closing),
       totals.records,
     ]);
+    totalOpening += v.opening_balance;
     totalCost += totals.cost;
     totalPaid += totals.paid;
-    totalPending += pending;
+    totalClosing += closing;
     totalRecords += totals.records;
   }
   if (vendors.length > 0) {
@@ -131,9 +137,10 @@ export function buildVendorsExportRows(
       "",
       "",
       "",
+      rs(totalOpening),
       rs(totalCost),
       rs(totalPaid),
-      rs(totalPending),
+      rs(totalClosing),
       totalRecords,
     ]);
   }
@@ -160,8 +167,9 @@ export const PAYABLE_EXCEL_HEADERS = [
   "Name",
   "Company",
   "Phone",
-  "Total cost (Rs)",
-  "Total paid (Rs)",
+  "Opening Balance (Rs)",
+  "Total Purchases (Rs)",
+  "Paid (Rs)",
   "Amount Payable (Rs)",
   "Bills",
 ] as const;
@@ -170,13 +178,15 @@ export const PAYABLE_EXCEL_HEADERS = [
 export interface PayableVendor {
   vendor: Vendor;
   totals: VendorTotals;
-  pending: number;
+  /** Closing balance (payable): opening + purchases − paid. */
+  closing: number;
 }
 
 /**
- * The payable list: vendors with pending > 0 (money still to pay
- * them), largest amount first. Shared by the Vendors page section
- * and the Payable export so the two never disagree.
+ * The payable list: vendors whose closing balance is above 0
+ * (money still to pay them, opening balance included), largest
+ * amount first. Shared by the Vendors page section and the
+ * Payable export so the two never disagree.
  */
 export function payableVendors(
   vendors: Vendor[],
@@ -185,10 +195,10 @@ export function payableVendors(
   return vendors
     .map((vendor) => {
       const totals = totalsByVendor.get(vendor.id) ?? { cost: 0, paid: 0, records: 0 };
-      return { vendor, totals, pending: vendorPending(totals) };
+      return { vendor, totals, closing: vendorClosingBalance(vendor.opening_balance, totals) };
     })
-    .filter((p) => p.pending > 0)
-    .sort((a, b) => b.pending - a.pending);
+    .filter((p) => p.closing > 0)
+    .sort((a, b) => b.closing - a.closing);
 }
 
 /**
@@ -207,9 +217,10 @@ export function buildPayableExportRows(
       p.vendor.name,
       p.vendor.company_name ?? "",
       p.vendor.phone ?? "",
+      rs(p.vendor.opening_balance),
       rs(p.totals.cost),
       rs(p.totals.paid),
-      rs(p.pending),
+      rs(p.closing),
       p.totals.records,
     ]);
   }
@@ -218,9 +229,10 @@ export function buildPayableExportRows(
       "Total",
       "",
       "",
+      rs(shown.reduce((sum, p) => sum + p.vendor.opening_balance, 0)),
       rs(shown.reduce((sum, p) => sum + p.totals.cost, 0)),
       rs(shown.reduce((sum, p) => sum + p.totals.paid, 0)),
-      rs(shown.reduce((sum, p) => sum + p.pending, 0)),
+      rs(shown.reduce((sum, p) => sum + p.closing, 0)),
       shown.reduce((sum, p) => sum + p.totals.records, 0),
     ]);
   }

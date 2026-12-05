@@ -1,13 +1,15 @@
 // Vendors list (Smart View pattern): the suppliers the business
 // buys goods from. A vendor is linked to a bill from the New Bill
 // form; the bill's vendor cost is the sum of its lines' purchase
-// values, and vendor payments count against it. Totals are computed
-// here from the bills and the active vendor payments.
+// values, and vendor payments count against it. Like parties,
+// each vendor carries an opening balance, and the closing balance
+// (payable) is opening + total purchases − paid. Totals are
+// computed here from the bills and the active vendor payments.
 
 import Link from "next/link";
 import { getAllVendors, getInvoiceItems, getInvoices, getVendorPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
-import { vendorPending, vendorTotals } from "@/lib/vendor-math";
+import { vendorClosingBalance, vendorTotals } from "@/lib/vendor-math";
 import { payableVendors } from "@/lib/list-exports";
 import { AddVendorModal, DeleteVendorButton, EditVendorModal, ReactivateVendorButton } from "./forms";
 import { btnSecondary } from "@/components/form-styles";
@@ -30,20 +32,21 @@ export default async function VendorsPage() {
   // two can never disagree (see lib/vendor-math.ts).
   const totalsByVendor = vendorTotals(invoices, items, payments);
 
-  // Payments Payable: suppliers the business still has to pay,
-  // largest amount first — the same list the Payable export carries.
+  // Payments Payable: suppliers the business still has to pay
+  // (closing balance above 0, opening balance included), largest
+  // amount first — the same list the Payable export carries.
   const payable = payableVendors(vendors, totalsByVendor);
-  const totalPayable = payable.reduce((sum, p) => sum + p.pending, 0);
+  const totalPayable = payable.reduce((sum, p) => sum + p.closing, 0);
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-black">Vendors</h1>
+        <h1 className="text-2xl font-bold text-black">Vendors (Payable)</h1>
         <div className="flex flex-wrap items-center gap-2">
           <a
             href="/api/vendors/export"
             className={btnSecondary}
-            title="Downloads every vendor with total cost, paid and pending as an Excel sheet"
+            title="Downloads every vendor with opening balance, total purchases, paid and closing balance as an Excel sheet"
           >
             Export Excel
           </a>
@@ -53,7 +56,8 @@ export default async function VendorsPage() {
       <p className="mt-1 text-sm text-gray-600">
         {vendors.length} vendor{vendors.length === 1 ? "" : "s"}. Vendors are the
         suppliers the business buys goods from. Add a vendor here, then link it
-        to a bill from the New Bill form. A deactivated vendor stays here
+        to a bill from the New Bill form. Closing Balance (Payable) = Opening
+        Balance + Total Purchases − Paid. A deactivated vendor stays here
         marked Deactivated — reactivate it to use it on new bills again.
       </p>
 
@@ -72,9 +76,10 @@ export default async function VendorsPage() {
                 <th className={thCls}>Name</th>
                 <th className={thCls}>Company</th>
                 <th className={thCls}>Phone</th>
-                <th className={thNumCls}>Total cost</th>
-                <th className={thNumCls}>Total paid</th>
-                <th className={thNumCls}>Total pending</th>
+                <th className={thNumCls}>Opening Balance</th>
+                <th className={thNumCls}>Total Purchases</th>
+                <th className={thNumCls}>Paid</th>
+                <th className={thNumCls}>Closing Balance (Payable)</th>
                 <th className={thNumCls}>Bills</th>
                 <th className={thCls}>Actions</th>
               </tr>
@@ -82,7 +87,7 @@ export default async function VendorsPage() {
             <tbody>
               {vendors.map((v) => {
                 const totals = totalsByVendor.get(v.id) ?? { cost: 0, paid: 0, records: 0 };
-                const pending = vendorPending(totals);
+                const closing = vendorClosingBalance(v.opening_balance, totals);
                 return (
                   <tr key={v.id} className={`${rowCls} ${!v.is_active ? "opacity-60" : ""}`}>
                     <td className="py-2 pr-3 font-semibold">
@@ -95,9 +100,10 @@ export default async function VendorsPage() {
                     </td>
                     <td className="py-2 pr-3">{v.company_name ?? "—"}</td>
                     <td className="py-2 pr-3">{v.phone ?? "—"}</td>
+                    <td className={tdNumCls}>{formatRs(v.opening_balance)}</td>
                     <td className={tdNumCls}>{formatRs(totals.cost)}</td>
                     <td className={tdNumCls}>{formatRs(totals.paid)}</td>
-                    <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(pending)}</td>
+                    <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(closing)}</td>
                     <td className={tdNumCls}>{totals.records}</td>
                     <td className="py-2 pr-3">
                       <div className="flex gap-2">
@@ -129,7 +135,8 @@ export default async function VendorsPage() {
           </a>
         </div>
         <p className="mt-1 text-sm text-gray-600">
-          Suppliers whose payments are still to be made, largest amount first.
+          Suppliers whose payments are still to be made (closing balance,
+          opening balance included), largest amount first.
         </p>
         {payable.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">
@@ -143,8 +150,9 @@ export default async function VendorsPage() {
                   <th className={thCls}>Supplier</th>
                   <th className={thCls}>Company</th>
                   <th className={thCls}>Phone</th>
-                  <th className={thNumCls}>Total cost</th>
-                  <th className={thNumCls}>Total paid</th>
+                  <th className={thNumCls}>Opening Balance</th>
+                  <th className={thNumCls}>Total Purchases</th>
+                  <th className={thNumCls}>Paid</th>
                   <th className={thNumCls}>Amount Payable</th>
                   <th className={thNumCls}>Bills</th>
                 </tr>
@@ -162,10 +170,11 @@ export default async function VendorsPage() {
                     </td>
                     <td className="py-2 pr-3">{p.vendor.company_name ?? "—"}</td>
                     <td className="py-2 pr-3">{p.vendor.phone ?? "—"}</td>
+                    <td className={tdNumCls}>{formatRs(p.vendor.opening_balance)}</td>
                     <td className={tdNumCls}>{formatRs(p.totals.cost)}</td>
                     <td className={tdNumCls}>{formatRs(p.totals.paid)}</td>
                     <td className={`${tdNumCls} font-semibold text-black`}>
-                      {formatRs(p.pending)}
+                      {formatRs(p.closing)}
                     </td>
                     <td className={tdNumCls}>{p.totals.records}</td>
                   </tr>
@@ -178,6 +187,9 @@ export default async function VendorsPage() {
                   </td>
                   <td className="py-2 pr-3"></td>
                   <td className="py-2 pr-3"></td>
+                  <td className={tdNumCls}>
+                    {formatRs(payable.reduce((sum, p) => sum + p.vendor.opening_balance, 0))}
+                  </td>
                   <td className={tdNumCls}>
                     {formatRs(payable.reduce((sum, p) => sum + p.totals.cost, 0))}
                   </td>
