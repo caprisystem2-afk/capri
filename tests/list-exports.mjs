@@ -5,10 +5,10 @@
 // to receive) and the supplier list (payments to pay).
 //  1. Outstanding: only balance > 0, largest first, rupees not paisa,
 //     Total row sums, empty list returns headers only
-//  2. Vendors: closing = opening + purchases − paid (clamped at
-//     the opening balance), voided payments excluded,
-//     deactivated vendors marked, Total row sums, empty list
-//     returns headers only
+//  2. Vendors: closing = opening + purchases − paid (paid counts
+//     bill-linked and standalone payments, never below 0), voided
+//     payments excluded, deactivated vendors marked, Total row
+//     sums, empty list returns headers only
 //  3. vendorTotals(): bill cost is qty × purchase value, bills
 //     without a vendor are skipped
 // Exits non-zero on any failure.
@@ -147,7 +147,7 @@ check(
   JSON.stringify(vRows[1]),
 );
 check(
-  "vendors closing is the opening balance when bills are overpaid (0 opening, 200 purchases, 300 paid)",
+  "vendors closing is 0 when paid passes purchases (0 opening, 200 purchases, 300 paid)",
   eq(vRows[2], ["Old Supplier", "", "", "Deactivated", 0, 200, 300, 0, 1]),
   JSON.stringify(vRows[2]),
 );
@@ -170,6 +170,44 @@ check(
   buildVendorsExportWorkbook(vendors, totals).SheetNames.includes(
     VENDORS_EXCEL_SHEET_NAME,
   ),
+);
+
+// Standalone payments (no bill — paying old dues) count in Paid and
+// can take the closing below the opening balance, down to 0.
+const standaloneVendors = [
+  { id: "v9", name: "Scenario Supplier", company_name: "Scenario Co", phone: "03003334444", opening_balance: 500000, is_active: true },
+];
+const standaloneTotals = vendorTotals(
+  [{ id: "inv9", vendor_id: "v9" }],
+  [{ invoice_id: "inv9", qty: 100, purchase_rate_at_sale: 190000 }],
+  [
+    { vendor_id: "v9", amount: 5000000, status: "active" },
+    { vendor_id: "v9", amount: 4500000, status: "active" },
+  ],
+);
+const standaloneRows = buildVendorsExportRows(standaloneVendors, standaloneTotals);
+check(
+  "vendors export Paid includes the standalone payment (95,000) and closing is 100,000",
+  eq(standaloneRows[1], ["Scenario Supplier", "Scenario Co", "03003334444", "Active", 5000, 190000, 95000, 100000, 1]),
+  JSON.stringify(standaloneRows[1]),
+);
+const sPayable = buildPayableExportRows(standaloneVendors, standaloneTotals);
+check(
+  "payable export shows the standalone-paid vendor at 100,000",
+  eq(sPayable[1], ["Scenario Supplier", "Scenario Co", "03003334444", 5000, 190000, 95000, 100000, 1]),
+  JSON.stringify(sPayable[1]),
+);
+const settledTotals = vendorTotals(
+  [{ id: "inv9", vendor_id: "v9" }],
+  [{ invoice_id: "inv9", qty: 100, purchase_rate_at_sale: 190000 }],
+  [
+    { vendor_id: "v9", amount: 5000000, status: "active" },
+    { vendor_id: "v9", amount: 14500000, status: "active" },
+  ],
+);
+check(
+  "payable list drops the vendor once opening + bills are fully paid (closing 0)",
+  payableVendors(standaloneVendors, settledTotals).length === 0,
 );
 
 // A workbook written to bytes parses back with the same rows.

@@ -4,7 +4,9 @@
 // numbers the guide and the brief pin down.
 //  1. Bill line cost / profit: buy 120 / sell 150 × 100 (§4.1 figures)
 //  2. Vendor pending / pay / void math, incl. the exact overpayment
-//     message, voided payments excluded, pending clamped at 0
+//     message, voided payments excluded, pending clamped at 0;
+//     opening/closing balance + ledger; standalone (no-bill)
+//     payments paying down old dues
 //  3. P&L with vendor payments counted as expense
 //  4. Chatbot no longer reports a stock value (EN + Roman Urdu)
 //  5. Excel: new 6-column export, legacy 8-column import accepted
@@ -17,10 +19,13 @@ import XLSX from "xlsx";
 import {
   billVendorCost,
   buildVendorLedger,
+  standaloneOverpaymentMessage,
   sumActiveVendorPayments,
+  sumBillVendorPayments,
   vendorClosingBalance,
   vendorPending,
   vendorPendingForBill,
+  vendorTotals,
   overpaymentMessage,
 } from "../lib/vendor-math.ts";
 import { answerQuestion } from "../lib/chatbot.ts";
@@ -98,7 +103,7 @@ check(
   formatRs(vendorClosingBalance(0, scenarioTotals)),
 );
 check(
-  "closing never drops below the opening balance (bills fully paid)",
+  "closing equals the opening balance when bills are fully paid by bill payments",
   vendorClosingBalance(500000, { cost: 19000000, paid: 19000000, records: 1 }) === 500000,
 );
 check(
@@ -140,6 +145,77 @@ check(
     vendorClosingBalance(500000, scenarioTotals),
 );
 
+// ---- 2c. Standalone vendor payments (no bill — old dues) ----
+// Same client scenario, then a standalone payment of Rs. 45,000
+// against the balance: paid becomes 95,000, closing Rs. 100,000.
+const standaloneTotals = { cost: 19000000, paid: 9500000, records: 1 };
+check(
+  "closing after a Rs. 45,000 standalone payment is Rs. 100,000 (145,000 − 45,000)",
+  vendorClosingBalance(500000, standaloneTotals) === 10000000,
+  formatRs(vendorClosingBalance(500000, standaloneTotals)),
+);
+check(
+  "standalone payment can pay the opening balance down to 0 (paid 195,000 = 5,000 opening + 190,000 purchases)",
+  vendorClosingBalance(500000, { cost: 19000000, paid: 19500000, records: 1 }) === 0,
+);
+check(
+  "closing never goes negative (paid 200,000 against 195,000 owed)",
+  vendorClosingBalance(500000, { cost: 19000000, paid: 20000000, records: 1 }) === 0,
+);
+check(
+  "standalone overpayment message is exact",
+  standaloneOverpaymentMessage(10000100, 10000000) ===
+    "Vendor payment of Rs. 100,001 is more than the closing balance (payable) of Rs. 100,000. Overpayments are blocked.",
+  standaloneOverpaymentMessage(10000100, 10000000),
+);
+// vendorTotals counts a standalone payment in Paid, like a bill payment.
+const totalsWithStandalone = vendorTotals(
+  [{ id: "inv-7", vendor_id: "vendor-a" }],
+  [{ invoice_id: "inv-7", qty: 100, purchase_rate_at_sale: 190000 }],
+  [
+    { vendor_id: "vendor-a", amount: 5000000, status: "active" },
+    { vendor_id: "vendor-a", amount: 4500000, status: "active" },
+  ],
+);
+check(
+  "vendorTotals Paid includes the standalone payment (50,000 + 45,000 = 95,000)",
+  totalsWithStandalone.get("vendor-a")?.paid === 9500000 &&
+    totalsWithStandalone.get("vendor-a")?.cost === 19000000,
+  JSON.stringify(totalsWithStandalone.get("vendor-a")),
+);
+// Ledger: the standalone payment is a plain Payment row that drops
+// the running balance to the closing Rs. 100,000.
+const ledgerStandalone = buildVendorLedger(
+  500000,
+  "2026-12-01",
+  [
+    { date: "2026-12-03", created_at: "2026-12-03T10:00:00Z", invoice_no: "INV-0007", cost: 19000000 },
+  ],
+  [
+    { payment_date: "2026-12-04", created_at: "2026-12-04T10:00:00Z", amount: 5000000, status: "active", invoice_no: "INV-0007" },
+    { payment_date: "2026-12-05", created_at: "2026-12-05T10:00:00Z", amount: 4500000, status: "active", invoice_no: null },
+  ],
+);
+check(
+  "ledger standalone payment row drops the balance to Rs. 100,000",
+  ledgerStandalone.length === 4 &&
+    ledgerStandalone[3].description === "Payment" &&
+    ledgerStandalone[3].payment === 4500000 &&
+    ledgerStandalone[3].balance === 10000000,
+  JSON.stringify(ledgerStandalone[3]),
+);
+check(
+  "ledger final balance equals the closing formula with the standalone payment",
+  ledgerStandalone[ledgerStandalone.length - 1].balance ===
+    vendorClosingBalance(500000, standaloneTotals),
+);
+// Voiding the standalone payment restores the payable: paid back
+// to 50,000 → closing Rs. 145,000 again.
+check(
+  "voiding the standalone payment restores closing to Rs. 145,000",
+  vendorClosingBalance(500000, { cost: 19000000, paid: 5000000, records: 1 }) === 14500000,
+);
+
 // ---- 3. P&L with vendor payments counted as expense ----
 // §4.1 figures + a Rs. 500 vendor payment: expenses 1,000 + 500 =
 // 1,500; net = 15,000 − 12,000 − 1,500 = 1,500.
@@ -147,6 +223,23 @@ const vendorPayments = 50000;
 const expenses = 100000 + sumActiveVendorPayments([{ amount: vendorPayments, status: "active" }]);
 check("P&L expenses include vendor payments (Rs. 1,500)", expenses === 150000, formatRs(expenses));
 check("P&L net with vendor payments is Rs. 1,500", 1500000 - 1200000 - expenses === 150000);
+// A standalone vendor payment is a payable movement only: the P&L
+// vendor-payment figure counts bill payments alone, so paying old
+// dues never changes expenses or net profit.
+const plVendorPayments = sumBillVendorPayments([
+  { amount: 50000, status: "active", invoice_id: "inv-7" },
+  { amount: 4500000, status: "active", invoice_id: null },
+  { amount: 99900, status: "voided", invoice_id: "inv-7" },
+]);
+check(
+  "P&L vendor payments count bill payments only (Rs. 500, standalone Rs. 45,000 excluded)",
+  plVendorPayments === 50000,
+  formatRs(plVendorPayments),
+);
+check(
+  "P&L expenses unchanged by a standalone payment (still Rs. 1,500)",
+  100000 + plVendorPayments === 150000,
+);
 
 // ---- 4. Chatbot: stock value is no longer tracked ----
 const snapshot = {
