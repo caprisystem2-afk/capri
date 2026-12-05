@@ -148,11 +148,13 @@ export interface Vendor {
   created_at: string; // ISO date-time
 }
 
-/** A payment made to a vendor against one bill's vendor cost. */
+/** A payment made to a vendor: against one bill's vendor cost, or
+ *  standalone (invoice_id null) against the vendor's balance —
+ *  e.g. paying opening/old dues. */
 export interface VendorPayment {
   id: string;
-  /** The bill this payment is against. */
-  invoice_id: string;
+  /** The bill this payment is against; null when standalone. */
+  invoice_id: string | null;
   vendor_id: string;
   /** Amount in paisa. */
   amount: number;

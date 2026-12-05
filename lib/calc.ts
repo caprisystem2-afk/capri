@@ -11,7 +11,7 @@ import {
   getStockMovements,
   getVendorPayments,
 } from "./db";
-import { sumActiveVendorPayments } from "./vendor-math";
+import { sumBillVendorPayments } from "./vendor-math";
 import type { Invoice, Product } from "./types";
 
 /** Available stock = opening stock + sum(qty_in) − sum(qty_out). */
@@ -180,7 +180,9 @@ export async function partyLedger(partyId: string): Promise<LedgerRow[]> {
  * Today's business summary (Brief section 4.1 / Dashboard spec).
  * Profit is on sales value, not cash received:
  *   estimated profit = sales − COGS, COGS = sold qty × purchase_rate_at_sale.
- * Expenses include active vendor payments (they count as expense).
+ * Expenses include active vendor payments made against bills
+ * (they count as expense); standalone vendor payments against
+ * old balances are payable movements only, never expenses.
  */
 export async function todaySummary(dateISO: string): Promise<{
   sales: number;
@@ -201,7 +203,7 @@ export async function rangeSummary(
   sales: number;
   paymentsReceived: number;
   expenses: number;
-  /** Active vendor payments in the range (part of expenses). */
+  /** Active bill-linked vendor payments in the range (part of expenses). */
   vendorPayments: number;
   cogs: number;
   profit: number;
@@ -222,9 +224,13 @@ export async function rangeSummary(
   const expensesTotal = expenses
     .filter((e) => e.date >= from && e.date <= to)
     .reduce((sum, e) => sum + e.amount, 0);
-  // Vendor payments count as expense in P&L (Smart View decision):
-  // only active ones, only in the range, by payment date.
-  const vendorPaymentsTotal = sumActiveVendorPayments(
+  // Vendor payments against bills count as expense in P&L (Smart
+  // View decision): only active ones, only in the range, by
+  // payment date. Standalone vendor payments (paying opening/old
+  // dues) are excluded — they are a cash movement against the
+  // payable only, and the goods were already counted via
+  // bills/opening, so counting them again would double-count.
+  const vendorPaymentsTotal = sumBillVendorPayments(
     vendorPayments.filter((p) => p.payment_date >= from && p.payment_date <= to),
   );
   const cogs = items
@@ -271,9 +277,9 @@ export interface ProfitLoss {
   /** Sum over invoice items in range of qty × purchase_rate_at_sale. */
   cogs: number;
   gross: number;
-  /** All expenses in the range, including active vendor payments. */
+  /** All expenses in the range, including bill-linked vendor payments. */
   expenses: number;
-  /** Active vendor payments in the range — part of expenses above,
+  /** Active bill-linked vendor payments in the range — part of expenses above,
    *  exposed separately so the P&L page can show its own line. */
   vendorPayments: number;
   net: number;
@@ -287,7 +293,8 @@ export interface ProfitLoss {
  *   gross = sales − COGS, net = gross − expenses.
  * COGS comes from purchase_rate_at_sale stored on each invoice item,
  * so changing a product's purchase rate later never rewrites old
- * profit (Brief section 6). Vendor payments count as expense.
+ * profit (Brief section 6). Vendor payments against bills count
+ * as expense; standalone payments against old balances do not.
  */
 export async function profitLoss(from: string, to: string): Promise<ProfitLoss> {
   const s = await rangeSummary(from, to);

@@ -3,7 +3,9 @@
 // everywhere, quantities may be fractional (2.5 kg). Mirrors the
 // Smart View vendors module: a bill's vendor cost is the sum of its
 // lines' purchase values, vendor payments count against it, and
-// vendor payments count as expense in P&L.
+// bill-linked vendor payments count as expense in P&L. A standalone
+// vendor payment (no bill — paying opening/old dues) reduces the
+// payable only; it is never an expense (see lib/calc.ts).
 
 import { formatRs } from "./money";
 
@@ -26,6 +28,27 @@ export function sumActiveVendorPayments(
 ): number {
   return payments
     .filter((p) => p.status === "active")
+    .reduce((sum, p) => sum + p.amount, 0);
+}
+
+/** A vendor payment with its bill link, for the P&L sum. */
+export interface BillVendorPaymentLike extends VendorPaymentLike {
+  /** The bill paid against; null for a standalone payment. */
+  invoice_id: string | null;
+}
+
+/**
+ * Sum of ACTIVE vendor payments made against bills only. This is
+ * the P&L expense figure: bill payments count as expense, while a
+ * standalone payment (paying opening/old dues) is a cash movement
+ * against the payable only — the goods were already counted via
+ * bills/opening, so it must never become an expense or COGS entry.
+ */
+export function sumBillVendorPayments(
+  payments: BillVendorPaymentLike[],
+): number {
+  return payments
+    .filter((p) => p.status === "active" && p.invoice_id !== null)
     .reduce((sum, p) => sum + p.amount, 0);
 }
 
@@ -61,6 +84,19 @@ export function overpaymentMessage(amount: number, pending: number): string {
   );
 }
 
+/** The exact message a standalone vendor payment (no bill) above
+ *  the closing balance (payable) is refused with. */
+export function standaloneOverpaymentMessage(
+  amount: number,
+  closing: number,
+): string {
+  return (
+    `Vendor payment of ${formatRs(amount)} is more than the ` +
+    `closing balance (payable) of ${formatRs(closing)}. ` +
+    `Overpayments are blocked.`
+  );
+}
+
 /** Per-vendor totals, for the Vendors list and its Excel export. */
 export interface VendorTotals {
   cost: number;
@@ -88,8 +124,10 @@ export interface VendorTotalsPayment {
 /**
  * Totals per vendor from the bills and the vendor payments. A bill's
  * vendor cost is the sum of its lines' purchase values; only active
- * payments count. Same formula the Vendors page has always used —
- * shared so the page and the Excel export can never disagree.
+ * payments count — bill-linked and standalone (no-bill) alike, since
+ * both reduce what is owed to the vendor. Same formula the Vendors
+ * page has always used — shared so the page and the Excel export
+ * can never disagree.
  */
 export function vendorTotals(
   invoices: VendorTotalsInvoice[],
@@ -121,24 +159,25 @@ export function vendorTotals(
   return totals;
 }
 
-/** Still owed to a vendor: cost minus paid, never negative. */
+/** Still owed on a vendor's bills: cost minus paid, never negative. */
 export function vendorPending(totals: VendorTotals): number {
   return Math.max(0, totals.cost - totals.paid);
 }
 
 /**
  * A vendor's closing balance (payable): opening balance + total
- * purchases − payments made. Written as opening + pending so it
- * always reconciles with the Payments Payable list (closing =
- * opening + the pending those bills still carry). Payments are
- * blocked above a bill's remaining balance, so paid never exceeds
- * cost in practice and the two forms agree.
+ * purchases − payments made (bill-linked and standalone together).
+ * While only bill payments exist this equals opening + bill
+ * pending, so it reconciles with the Payments Payable list; a
+ * standalone payment also pays down the opening balance, so the
+ * closing can fall below the opening — but never below 0, because
+ * payments above the closing balance are blocked.
  */
 export function vendorClosingBalance(
   openingBalance: number,
   totals: VendorTotals,
 ): number {
-  return openingBalance + vendorPending(totals);
+  return Math.max(0, openingBalance + totals.cost - totals.paid);
 }
 
 /** One vendor-ledger row: opening, a purchase (bill) or a payment. */
@@ -167,7 +206,9 @@ export interface VendorLedgerPayment {
   created_at: string;
   amount: number;
   status: "active" | "voided";
-  /** Invoice number of the bill paid against, when known. */
+  /** Invoice number of the bill paid against; null for a
+   *  standalone payment (shown as a plain "Payment" row, like the
+   *  party ledger shows its standalone payments). */
   invoice_no: string | null;
 }
 

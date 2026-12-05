@@ -7,12 +7,17 @@
 // struck-through record with a reason. Overpayments are blocked:
 // a payment above the bill's remaining vendor balance is refused
 // with an exact message, never recorded.
+// A standalone vendor payment (invoice_id null) pays down the
+// vendor's balance without a bill — e.g. opening/old dues. It is
+// refused above the closing balance (payable), and it never
+// becomes a P&L expense (see lib/calc.ts).
 
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
+  getAllVendors,
   getInvoiceItems,
   getInvoices,
   getOrganizationId,
@@ -24,7 +29,10 @@ import { requireAuth } from "@/lib/auth";
 import {
   billVendorCost,
   overpaymentMessage,
+  standaloneOverpaymentMessage,
+  vendorClosingBalance,
   vendorPendingForBill,
+  vendorTotals,
 } from "@/lib/vendor-math";
 
 export type VendorActionState = { ok: boolean; message: string };
@@ -57,6 +65,26 @@ const OPENING_NOT_SAVED_NOTE =
   " Note: the opening balance was not saved yet — run " +
   "capri-vendor-opening-balance.sql in Supabase, then edit this " +
   "vendor to set it.";
+
+/** True when the live database still requires every vendor
+ *  payment to name a bill (vendor_payments.invoice_id is NOT
+ *  NULL): a standalone payment insert fails with Postgres 23502
+ *  until capri-vendor-opening-balance.sql is run in Supabase. */
+function isMissingStandalonePaymentSupport(error: {
+  code?: string;
+  message?: string;
+}): boolean {
+  const message = error.message ?? "";
+  return (
+    message.includes("invoice_id") &&
+    (error.code === "23502" || message.includes("not-null"))
+  );
+}
+
+const STANDALONE_NEEDS_SQL_MESSAGE =
+  "Payments without a bill need the database update first — " +
+  "run capri-vendor-opening-balance.sql in Supabase, then " +
+  "record this payment again. Nothing was saved.";
 
 function validDate(raw: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
@@ -281,6 +309,90 @@ export async function recordVendorPaymentAction(
   return done(
     `Vendor payment of ${formatRs(amount)} recorded for Bill ${invoice.invoice_no}. ` +
       `Remaining vendor balance: ${formatRs(pending - amount)}.`,
+  );
+}
+
+/**
+ * Record a standalone vendor payment: money paid to the vendor
+ * without a bill, e.g. against the opening (old) balance. It
+ * reduces the closing balance (payable) only — it never becomes a
+ * P&L expense, because the goods were already counted via
+ * bills/opening. Refused above the current closing balance, like
+ * bill payments are refused above a bill's remaining balance.
+ * Every vendor may be paid this way, deactivated ones included:
+ * old dues are exactly what this is for. Voiding (with a reason)
+ * removes its effect, like any vendor payment.
+ */
+export async function recordStandaloneVendorPaymentAction(
+  _prev: VendorActionState,
+  formData: FormData,
+): Promise<VendorActionState> {
+  await requireAuth();
+  const vendorId = String(formData.get("vendor_id") ?? "");
+  const amount = parseAmountInput(String(formData.get("amount") ?? ""));
+  const paymentDateRaw = String(formData.get("payment_date") ?? "").trim();
+  const method = String(formData.get("method") ?? "").trim();
+  const reference = String(formData.get("reference") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+
+  if (!vendorId) return fail("Select a vendor.");
+  const vendors = await getAllVendors();
+  const vendor = vendors.find((v) => v.id === vendorId);
+  if (!vendor) return fail("Vendor not found.");
+  if (amount === null || amount <= 0) {
+    return fail("Vendor payment amount must be more than zero.");
+  }
+  const paymentDate =
+    paymentDateRaw === "" ? todayISO() : validDate(paymentDateRaw);
+  if (paymentDate === null) {
+    return fail("Payment date must be a valid date.");
+  }
+  if (method !== "" && !(PAYMENT_METHODS as readonly string[]).includes(method)) {
+    return fail("Please choose a valid payment method.");
+  }
+
+  // Current closing balance (payable): opening + purchases − paid
+  // (bill-linked and standalone payments together). A payment
+  // above it is refused outright, never recorded.
+  const [invoices, items, allPayments] = await Promise.all([
+    getInvoices(),
+    getInvoiceItems(),
+    getVendorPayments(),
+  ]);
+  const totals =
+    vendorTotals(invoices, items, allPayments).get(vendorId) ??
+    { cost: 0, paid: 0, records: 0 };
+  const closing = vendorClosingBalance(vendor.opening_balance, totals);
+  if (amount > closing) {
+    return fail(standaloneOverpaymentMessage(amount, closing));
+  }
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("vendor_payments").insert({
+    organization_id: orgId,
+    invoice_id: null,
+    vendor_id: vendorId,
+    amount,
+    payment_date: paymentDate,
+    method: method === "" ? null : method,
+    reference: reference === "" ? null : reference,
+    note: note === "" ? null : note,
+    status: "active",
+  });
+  if (error && isMissingStandalonePaymentSupport(error)) {
+    // Live database before the SQL update: say exactly what to
+    // run instead of showing a raw database error.
+    return fail(STANDALONE_NEEDS_SQL_MESSAGE);
+  }
+  if (error) return fail(error.message);
+
+  revalidateVendorPages(vendorId);
+  return done(
+    `Vendor payment of ${formatRs(amount)} recorded for ${vendor.name}. ` +
+      `Remaining closing balance (payable): ${formatRs(closing - amount)}.`,
   );
 }
 
