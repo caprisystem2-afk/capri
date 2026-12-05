@@ -68,7 +68,7 @@ export default async function PartiesPage({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-black">Parties</h1>
+        <h1 className="text-2xl font-bold text-black">Parties (Receivable)</h1>
         <div className="flex flex-wrap gap-2">
           <AddPartyModal />
           {activeParties.length > 0 && <ReceivePaymentModal parties={activeParties} />}
