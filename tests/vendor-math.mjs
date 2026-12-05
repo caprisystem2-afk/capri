@@ -16,7 +16,10 @@
 import XLSX from "xlsx";
 import {
   billVendorCost,
+  buildVendorLedger,
   sumActiveVendorPayments,
+  vendorClosingBalance,
+  vendorPending,
   vendorPendingForBill,
   overpaymentMessage,
 } from "../lib/vendor-math.ts";
@@ -73,6 +76,68 @@ check(
   overpaymentMessage(300000, 200000) ===
     "Vendor payment of Rs. 3,000 is more than the remaining vendor balance of Rs. 2,000. Overpayments are blocked.",
   overpaymentMessage(300000, 200000),
+);
+
+// ---- 2b. Vendor opening / closing balance + ledger ----
+// Client scenario: opening Rs. 5,000, purchases Rs. 190,000,
+// paid Rs. 50,000 → closing payable Rs. 145,000.
+const scenarioTotals = { cost: 19000000, paid: 5000000, records: 1 };
+check(
+  "closing payable is Rs. 145,000 (5,000 opening + 190,000 purchases − 50,000 paid)",
+  vendorClosingBalance(500000, scenarioTotals) === 14500000,
+  formatRs(vendorClosingBalance(500000, scenarioTotals)),
+);
+check(
+  "closing reconciles with bill pending (opening 5,000 + pending 140,000)",
+  vendorClosingBalance(500000, scenarioTotals) ===
+    500000 + vendorPending(scenarioTotals),
+);
+check(
+  "closing with zero opening is the bill pending (Rs. 140,000)",
+  vendorClosingBalance(0, scenarioTotals) === 14000000,
+  formatRs(vendorClosingBalance(0, scenarioTotals)),
+);
+check(
+  "closing never drops below the opening balance (bills fully paid)",
+  vendorClosingBalance(500000, { cost: 19000000, paid: 19000000, records: 1 }) === 500000,
+);
+check(
+  "closing is 0 for a fresh vendor with no opening and no bills",
+  vendorClosingBalance(0, { cost: 0, paid: 0, records: 0 }) === 0,
+);
+
+const ledger = buildVendorLedger(
+  500000,
+  "2026-12-01",
+  [
+    { date: "2026-12-03", created_at: "2026-12-03T10:00:00Z", invoice_no: "INV-0007", cost: 19000000 },
+  ],
+  [
+    { payment_date: "2026-12-04", created_at: "2026-12-04T10:00:00Z", amount: 5000000, status: "active", invoice_no: "INV-0007" },
+    { payment_date: "2026-12-04", created_at: "2026-12-04T11:00:00Z", amount: 999900, status: "voided", invoice_no: "INV-0007" },
+  ],
+);
+check(
+  "ledger opens with the opening balance (Rs. 5,000)",
+  ledger[0].description === "Opening Balance" && ledger[0].balance === 500000,
+  JSON.stringify(ledger[0]),
+);
+check(
+  "ledger bill row raises the balance to Rs. 195,000",
+  ledger[1].description === "Bill #INV-0007" && ledger[1].balance === 19500000,
+  JSON.stringify(ledger[1]),
+);
+check(
+  "ledger payment row drops the balance to the closing Rs. 145,000 (voided payment excluded)",
+  ledger.length === 3 &&
+    ledger[2].description === "Payment — Bill #INV-0007" &&
+    ledger[2].balance === 14500000,
+  JSON.stringify(ledger[2]),
+);
+check(
+  "ledger final balance equals the closing balance formula",
+  ledger[ledger.length - 1].balance ===
+    vendorClosingBalance(500000, scenarioTotals),
 );
 
 // ---- 3. P&L with vendor payments counted as expense ----

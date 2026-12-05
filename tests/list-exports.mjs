@@ -5,7 +5,8 @@
 // to receive) and the supplier list (payments to pay).
 //  1. Outstanding: only balance > 0, largest first, rupees not paisa,
 //     Total row sums, empty list returns headers only
-//  2. Vendors: pending clamped at 0, voided payments excluded,
+//  2. Vendors: closing = opening + purchases − paid (clamped at
+//     the opening balance), voided payments excluded,
 //     deactivated vendors marked, Total row sums, empty list
 //     returns headers only
 //  3. vendorTotals(): bill cost is qty × purchase value, bills
@@ -95,9 +96,9 @@ check(
 // ---- Vendors ----
 
 const vendors = [
-  { id: "v1", name: "Umar Ahmad", company_name: "Tricky Tech", phone: "03001234567", is_active: true },
-  { id: "v2", name: "Old Supplier", company_name: null, phone: null, is_active: false },
-  { id: "v3", name: "No Bills Yet", company_name: "Fresh Co", phone: "03007654321", is_active: true },
+  { id: "v1", name: "Umar Ahmad", company_name: "Tricky Tech", phone: "03001234567", opening_balance: 500000, is_active: true },
+  { id: "v2", name: "Old Supplier", company_name: null, phone: null, opening_balance: 0, is_active: false },
+  { id: "v3", name: "No Bills Yet", company_name: "Fresh Co", phone: "03007654321", opening_balance: 0, is_active: true },
 ];
 const invoices = [
   { id: "inv1", vendor_id: "v1" },
@@ -141,23 +142,23 @@ check(
   JSON.stringify(vRows[0]),
 );
 check(
-  "vendors row shows rupees and the pending (12500 cost, 10000 paid, 2500 pending)",
-  eq(vRows[1], ["Umar Ahmad", "Tricky Tech", "03001234567", "Active", 12500, 10000, 2500, 2]),
+  "vendors row shows rupees and the closing balance (5000 opening + 12500 purchases − 10000 paid = 7500 payable)",
+  eq(vRows[1], ["Umar Ahmad", "Tricky Tech", "03001234567", "Active", 5000, 12500, 10000, 7500, 2]),
   JSON.stringify(vRows[1]),
 );
 check(
-  "vendors pending is clamped at 0 when overpaid (200 cost, 300 paid)",
-  eq(vRows[2], ["Old Supplier", "", "", "Deactivated", 200, 300, 0, 1]),
+  "vendors closing is the opening balance when bills are overpaid (0 opening, 200 purchases, 300 paid)",
+  eq(vRows[2], ["Old Supplier", "", "", "Deactivated", 0, 200, 300, 0, 1]),
   JSON.stringify(vRows[2]),
 );
 check(
   "vendors with no bills show zeros",
-  eq(vRows[3], ["No Bills Yet", "Fresh Co", "03007654321", "Active", 0, 0, 0, 0]),
+  eq(vRows[3], ["No Bills Yet", "Fresh Co", "03007654321", "Active", 0, 0, 0, 0, 0]),
   JSON.stringify(vRows[3]),
 );
 check(
-  "vendors Total row sums cost, paid, pending and bills",
-  eq(vRows[4], ["Total", "", "", "", 12700, 10300, 2500, 3]),
+  "vendors Total row sums opening, purchases, paid, closing and bills",
+  eq(vRows[4], ["Total", "", "", "", 5000, 12700, 10300, 7500, 3]),
   JSON.stringify(vRows[4]),
 );
 check(
@@ -202,15 +203,20 @@ check(
 
 const payable = payableVendors(vendors, totals);
 check(
-  "payable list keeps only pending > 0 (overpaid and no-bill vendors out)",
+  "payable list keeps only closing > 0 (overpaid and no-bill vendors out)",
   eq(payable.map((p) => p.vendor.name), ["Umar Ahmad"]),
   JSON.stringify(payable.map((p) => p.vendor.name)),
 );
+check(
+  "payable closing reconciles: opening 5000 + bill pending 2500 = 7500",
+  payable[0].closing === 750000,
+  `${payable[0].closing}`,
+);
 
 const payableVendorsFixture = [
-  { id: "p1", name: "Small Supplier", company_name: null, phone: null, is_active: true },
-  { id: "p2", name: "Big Supplier", company_name: "Big Co", phone: "03009999999", is_active: true },
-  { id: "p3", name: "Paid Supplier", company_name: null, phone: null, is_active: true },
+  { id: "p1", name: "Small Supplier", company_name: null, phone: null, opening_balance: 0, is_active: true },
+  { id: "p2", name: "Big Supplier", company_name: "Big Co", phone: "03009999999", opening_balance: 200000, is_active: true },
+  { id: "p3", name: "Paid Supplier", company_name: null, phone: null, opening_balance: 100000, is_active: true },
 ];
 const payableTotals = new Map([
   ["p1", { cost: 100000, paid: 40000, records: 1 }],
@@ -224,19 +230,24 @@ check(
   JSON.stringify(pRows[0]),
 );
 check(
-  "payable is largest amount first (8000 before 600)",
-  pRows[1][0] === "Big Supplier" && pRows[2][0] === "Small Supplier",
+  "payable is largest closing first (10000, then opening-only 1000, then 600)",
+  pRows[1][0] === "Big Supplier" && pRows[2][0] === "Paid Supplier" && pRows[3][0] === "Small Supplier",
   JSON.stringify(pRows.map((r) => r[0])),
 );
 check(
-  "payable row shows rupees (9000 cost, 1000 paid, 8000 payable)",
-  eq(pRows[1], ["Big Supplier", "Big Co", "03009999999", 9000, 1000, 8000, 3]),
+  "payable row shows rupees (2000 opening + 9000 purchases − 1000 paid = 10000 payable)",
+  eq(pRows[1], ["Big Supplier", "Big Co", "03009999999", 2000, 9000, 1000, 10000, 3]),
   JSON.stringify(pRows[1]),
 );
 check(
+  "payable keeps a vendor whose bills are paid but opening balance remains (1000)",
+  eq(pRows[2], ["Paid Supplier", "", "", 1000, 500, 500, 1000, 1]),
+  JSON.stringify(pRows[2]),
+);
+check(
   "payable Total row sums the shown rows",
-  eq(pRows[3], ["Total", "", "", 10000, 1400, 8600, 4]),
-  JSON.stringify(pRows[3]),
+  eq(pRows[4], ["Total", "", "", 3000, 10500, 1900, 11600, 5]),
+  JSON.stringify(pRows[4]),
 );
 check(
   "payable empty list returns headers only",
