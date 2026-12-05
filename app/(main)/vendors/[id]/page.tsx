@@ -1,11 +1,12 @@
 // Vendor detail (Smart View pattern): balance cards (opening,
 // purchases, paid, closing payable — like the party detail), edit
-// + delete, the bills bought from this vendor with their purchase
-// value, paid, pending and profit, the vendor ledger (opening →
-// bills/payments → closing, derived like the party ledger), a
-// "Record vendor payment" section that pays one bill with pending
-// > 0, and the vendor payment history with voided rows struck
-// through.
+// + delete, a "Record Payment" modal that pays the vendor against
+// their balance (opening/old dues, no bill), the bills bought from
+// this vendor with their purchase value, paid, pending and profit,
+// the vendor ledger (opening → bills/payments → closing, derived
+// like the party ledger), a "Record vendor payment" section that
+// pays one bill with pending > 0, and the vendor payment history
+// with voided rows struck through.
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,6 +27,7 @@ import {
   DeleteVendorButton,
   EditVendorModal,
   ReactivateVendorButton,
+  RecordPaymentModal,
   VendorRecordPaymentForm,
   VoidVendorPaymentButton,
   BackToVendorsLink,
@@ -89,6 +91,9 @@ export default async function VendorDetailPage({
   const paidByInvoice = new Map<string, number>();
   for (const p of payments) {
     if (p.status !== "active") continue;
+    // Standalone payments (no bill) belong to no bill row; they
+    // count in the balance cards and ledger via the shared totals.
+    if (!p.invoice_id) continue;
     paidByInvoice.set(p.invoice_id, (paidByInvoice.get(p.invoice_id) ?? 0) + p.amount);
   }
 
@@ -132,7 +137,9 @@ export default async function VendorDetailPage({
         created_at: p.created_at,
         amount: p.amount,
         status: p.status,
-        invoice_no: invoiceById.get(p.invoice_id)?.invoice_no ?? null,
+        invoice_no: p.invoice_id
+          ? (invoiceById.get(p.invoice_id)?.invoice_no ?? null)
+          : null,
       })),
   );
 
@@ -185,7 +192,10 @@ export default async function VendorDetailPage({
         </div>
         <div className="rounded border border-[#cfe3d8] bg-white p-5">
           <h2 className="text-sm font-semibold text-gray-600">Total Paid</h2>
-          <p className="mt-2 text-3xl font-bold text-black">{formatRs(totalPaid)}</p>
+          <p className="mt-2 text-3xl font-bold text-black">{formatRs(totals.paid)}</p>
+          <p className="mt-1 text-sm text-gray-600">
+            Bill payments and payments against the balance.
+          </p>
         </div>
         <div className="rounded border border-[#cfe3d8] bg-white p-5">
           <h2 className="text-sm font-semibold text-gray-600">Closing Balance (Payable)</h2>
@@ -196,7 +206,12 @@ export default async function VendorDetailPage({
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <RecordPaymentModal
+          vendorId={vendor.id}
+          vendorName={vendor.name}
+          closingBalance={closingBalance}
+        />
         <EditVendorModal vendor={vendor} />
         {vendor.is_active ? (
           <DeleteVendorButton vendor={vendor} />
@@ -308,11 +323,15 @@ export default async function VendorDetailPage({
       </Section>
 
       <Section title="Record vendor payment">
+        <p className="mt-1 text-sm text-gray-600">
+          Pay against one bill below. To pay opening or old dues with no
+          bill, use the Record Payment button above.
+        </p>
         {payableBills.length === 0 && closingBalance > 0 && (
           <p className="mt-3 text-sm text-gray-600">
             Every bill for this vendor is fully paid. The remaining{" "}
-            {formatRs(closingBalance)} is the opening balance — payments on
-            this screen are made against bills.
+            {formatRs(closingBalance)} is the opening/old balance — pay it
+            with the Record Payment button above.
           </p>
         )}
         <div className="mt-3">
@@ -339,7 +358,7 @@ export default async function VendorDetailPage({
               </thead>
               <tbody>
                 {myPayments.map((p) => {
-                  const inv = invoiceById.get(p.invoice_id);
+                  const inv = p.invoice_id ? invoiceById.get(p.invoice_id) : undefined;
                   const voided = p.status === "voided";
                   return (
                     <tr
@@ -352,8 +371,10 @@ export default async function VendorDetailPage({
                           <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
                             {inv.invoice_no} — {partyName(inv.party_id)}
                           </Link>
-                        ) : (
+                        ) : p.invoice_id ? (
                           "—"
+                        ) : (
+                          "No bill"
                         )}
                       </td>
                       <td className={tdNumCls}>{formatRs(p.amount)}</td>

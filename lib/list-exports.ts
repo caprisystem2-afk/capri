@@ -97,9 +97,9 @@ export const VENDORS_EXCEL_HEADERS = [
 /**
  * Export rows: the header first, then one row per vendor (in the
  * same order as the Vendors page), then a Total row. The closing
- * balance is opening + purchases − paid (never below the opening
- * balance while bills are unpaid), like the page. An empty list
- * returns headers only.
+ * balance is opening + purchases − paid (paid counts bill-linked
+ * and standalone payments, never below 0), like the page. An empty
+ * list returns headers only.
  */
 export function buildVendorsExportRows(
   vendors: Vendor[],

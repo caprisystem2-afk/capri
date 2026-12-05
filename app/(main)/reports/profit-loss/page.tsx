@@ -56,7 +56,7 @@ export default async function ProfitLossReportPage({
     {
       label: "Vendor payments",
       amount: -pl.vendorPayments,
-      note: "Paid to vendors in this period",
+      note: "Paid to vendors against bills in this period",
     },
     {
       label: "Total Expenses",

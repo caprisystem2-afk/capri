@@ -1,20 +1,23 @@
 // Vendor forms (client components), mirroring the Smart View
 // vendors module: add / edit vendor in a modal, delete with a
 // confirm, a "Record vendor payment" picker + pay form on the vendor
-// detail page, and voiding a payment with a reason (the payment is
-// kept as a voided row, never deleted).
+// detail page, a "Record Payment" modal for standalone payments
+// against the vendor's balance (opening/old dues, no bill), and
+// voiding a payment with a reason (the payment is kept as a voided
+// row, never deleted).
 //
 // Backend contract (lib/types, lib/db, app/actions/vendors):
 //   Vendor { id, name, company_name, phone, created_at }
-//   VendorPayment { id, vendor_id, invoice_id, payment_date, amount,
-//     method, reference, note, status: "active" | "voided",
-//     void_reason, created_at }
+//   VendorPayment { id, vendor_id, invoice_id (null = standalone),
+//     payment_date, amount, method, reference, note,
+//     status: "active" | "voided", void_reason, created_at }
 //   getVendors() (active only, for the New Bill picker),
 //   getAllVendors() (every vendor, for the list and old bills)
 //   addVendorAction, updateVendorAction, deleteVendorAction,
 //   reactivateVendorAction, recordVendorPaymentAction,
-//   voidVendorPaymentAction — each returning { ok, message }
-//   like the other actions (delete / reactivate return void).
+//   recordStandaloneVendorPaymentAction, voidVendorPaymentAction
+//   — each returning { ok, message } like the other actions
+//   (delete / reactivate return void).
 // Shown inside a Modal — see the *Modal launchers at the bottom.
 
 "use client";
@@ -25,6 +28,7 @@ import {
   addVendorAction,
   deleteVendorAction,
   reactivateVendorAction,
+  recordStandaloneVendorPaymentAction,
   recordVendorPaymentAction,
   updateVendorAction,
   voidVendorPaymentAction,
@@ -311,6 +315,116 @@ export function VendorRecordPaymentForm({
         <VendorPaymentForm key={selected.id} vendorId={vendorId} bill={selected} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Standalone payment form: pays the vendor against their balance
+ * (opening/old dues) with no bill. Same fields as the bill payment
+ * form; the amount can never pass the closing balance (payable).
+ */
+function StandaloneVendorPaymentForm({
+  vendorId,
+  vendorName,
+  closingBalance,
+  onSuccess,
+}: {
+  vendorId: string;
+  vendorName: string;
+  /** Closing balance (payable) in paisa. */
+  closingBalance: number;
+  onSuccess?: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(
+    recordStandaloneVendorPaymentAction,
+    initialState,
+  );
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
+  return (
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <input type="hidden" name="vendor_id" value={vendorId} />
+      <p className="text-sm text-gray-700 sm:col-span-2">
+        Pay {vendorName} against their balance — for opening or old dues
+        with no bill. Closing balance (payable):{" "}
+        <span className="font-semibold text-black">{formatRs(closingBalance)}</span>.
+        A payment cannot be more than this amount.
+      </p>
+      <label className={labelCls}>
+        Amount (Rs.) *
+        <input
+          name="amount"
+          type="number"
+          min="1"
+          max={closingBalance / 100}
+          step="0.01"
+          required
+          className={inputCls}
+          placeholder="0"
+        />
+      </label>
+      <label className={labelCls}>
+        Payment Date *
+        <input name="payment_date" type="date" required defaultValue={todayISO()} className={inputCls} />
+      </label>
+      <label className={labelCls}>
+        Method
+        <select name="method" defaultValue="Cash" className={inputCls}>
+          {PAYMENT_METHODS.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelCls}>
+        Reference
+        <input name="reference" className={inputCls} placeholder="Optional" />
+      </label>
+      <label className={`${labelCls} sm:col-span-2`}>
+        Note
+        <input name="note" className={inputCls} placeholder="Optional" />
+      </label>
+      <div className="flex items-end justify-end sm:col-start-2">
+        <button type="submit" disabled={pending || closingBalance <= 0} className={btnPrimary}>
+          {pending ? "Saving…" : "Pay vendor"}
+        </button>
+      </div>
+      <div className="sm:col-span-2">
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+/** "Record Payment" launcher on the vendor detail page: opens the
+ *  standalone payment modal (pay opening/old dues, no bill). */
+export function RecordPaymentModal({
+  vendorId,
+  vendorName,
+  closingBalance,
+}: {
+  vendorId: string;
+  vendorName: string;
+  /** Closing balance (payable) in paisa. */
+  closingBalance: number;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnPrimary}>
+        Record Payment
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Record Payment — ${vendorName}`}>
+        <StandaloneVendorPaymentForm
+          vendorId={vendorId}
+          vendorName={vendorName}
+          closingBalance={closingBalance}
+          onSuccess={() => setOpen(false)}
+        />
+      </Modal>
+    </>
   );
 }
 
