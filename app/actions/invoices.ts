@@ -16,8 +16,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { formatRs, parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
 import { availableStockMap } from "@/lib/calc";
-import { getParties, getProducts, getVendors } from "@/lib/db";
+import { getOrganizationId, getParties, getProducts, getVendors } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import type { ActionState } from "./products";
 
 export type CreateInvoiceState = ActionState & {
@@ -130,6 +131,37 @@ export async function createInvoiceAction(
   // 4. Paid amount must be a valid amount, 0 or more. More than the total
   //    is allowed as an advance: the balance goes negative (credit).
   if (paid === null) return fail("Paid amount must be a valid amount (0 or more).");
+
+  // Double-submit guard: the same bill (party + date + total)
+  // saved seconds ago is returned instead of saving a second
+  // copy and deducting stock twice.
+  const orgId = await getOrganizationId();
+  if (orgId) {
+    const expectedTotal = items.reduce((sum, it) => sum + it.qty * it.rate, 0);
+    const dupBill = await findRecentDuplicate(
+      "invoices",
+      {
+        organization_id: orgId,
+        party_id: partyId,
+        date,
+        bill_total: expectedTotal,
+      },
+      10,
+      "invoice_no, remaining_balance",
+    );
+    if (dupBill) {
+      const dupNo = String(dupBill.invoice_no);
+      const dupRemaining = Number(dupBill.remaining_balance ?? 0);
+      const creditNote =
+        dupRemaining < 0 ? ` (Credit ${formatRs(-dupRemaining)})` : "";
+      return done(
+        `Bill ${dupNo} saved. Total ${formatRs(expectedTotal)}, Remaining ${formatRs(dupRemaining)}${creditNote}.`,
+        String(dupBill.id),
+        dupNo,
+        intent,
+      );
+    }
+  }
 
   // ---- All validation passed. Save atomically via the RPC. ----
   const supabase = await createClient();

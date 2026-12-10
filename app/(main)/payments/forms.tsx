@@ -12,6 +12,7 @@ import type { ActionState } from "@/app/actions/products";
 import { todayISO } from "@/lib/money";
 import type { Party } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import { btnDangerSm, btnPrimary, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
@@ -42,12 +43,13 @@ export function ReceivePaymentForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(receivePaymentAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   const fixedParty = parties.length === 1;
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {fixedParty ? (
         <>
           <input type="hidden" name="party_id" value={parties[0].id} />
@@ -92,9 +94,7 @@ export function ReceivePaymentForm({
         <input name="remarks" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Receive Payment"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Receive Payment</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -142,21 +142,7 @@ export function DeletePaymentButton({ paymentId, amountLabel }: { paymentId: str
   return (
     <form action={deletePaymentAction}>
       <input type="hidden" name="id" value={paymentId} />
-      <button
-        type="submit"
-        onClick={(e) => {
-          if (
-            !window.confirm(
-              `Delete this payment of ${amountLabel}? The party balance will go back up. This cannot be undone.`,
-            )
-          ) {
-            e.preventDefault();
-          }
-        }}
-        className={btnDangerSm}
-      >
-        Delete
-      </button>
+      <ConfirmSubmitButton confirmMessage={`Delete this payment of ${amountLabel}? The party balance will go back up. This cannot be undone.`} className={btnDangerSm}>Delete</ConfirmSubmitButton>
     </form>
   );
 }

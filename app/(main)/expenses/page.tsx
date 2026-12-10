@@ -6,6 +6,7 @@
 // (Phase 4) through the expenses table.
 
 import { getExpenseCategories, getExpenses } from "@/lib/db";
+import { SubmitButton } from "@/components/submit-button";
 import { formatRs, todayISO } from "@/lib/money";
 import {
   deactivateCategoryAction,
@@ -404,20 +405,20 @@ export default async function ExpensesPage({
                 {c.is_active ? (
                   <form action={deactivateCategoryAction}>
                     <input type="hidden" name="id" value={c.id} />
-                    <button
-                      type="submit"
+                    <SubmitButton
                       className={btnSecondarySm}
+                      pendingLabel="Working…"
                       title="Deactivating hides the category from new expenses. Old expenses keep it."
                     >
                       Deactivate
-                    </button>
+                    </SubmitButton>
                   </form>
                 ) : (
                   <form action={reactivateCategoryAction}>
                     <input type="hidden" name="id" value={c.id} />
-                    <button type="submit" className={btnSecondarySm}>
+                    <SubmitButton className={btnSecondarySm} pendingLabel="Working…">
                       Reactivate
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
               </div>

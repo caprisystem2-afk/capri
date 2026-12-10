@@ -12,6 +12,7 @@ import {
 import type { ActionState } from "@/app/actions/products";
 import type { Party } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import { btnPrimary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
@@ -71,16 +72,15 @@ function PartyFields({ party }: { party?: Party }) {
 
 export function AddPartyForm({ onSuccess }: { onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(addPartyAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <PartyFields />
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Add Party"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Add Party</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -91,17 +91,16 @@ export function AddPartyForm({ onSuccess }: { onSuccess?: () => void }) {
 
 export function EditPartyForm({ party, onSuccess }: { party: Party; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(updatePartyAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={party.id} />
       <PartyFields party={party} />
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Save Changes"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Save Changes</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />

@@ -3,6 +3,7 @@
 // Balances are derived live (opening + bills − payments) via lib/calc.ts.
 
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 import { getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyOutstandingRows } from "@/lib/calc";
@@ -172,20 +173,20 @@ export default async function PartiesPage({
                     {p.is_active ? (
                       <form action={deletePartyAction}>
                         <input type="hidden" name="id" value={p.id} />
-                        <button
-                          type="submit"
+                        <SubmitButton
                           className={btnDangerSm}
+                          pendingLabel="Working…"
                           title="A party with bills or payments is deactivated instead of deleted."
                         >
                           Delete
-                        </button>
+                        </SubmitButton>
                       </form>
                     ) : (
                       <form action={reactivatePartyAction}>
                         <input type="hidden" name="id" value={p.id} />
-                        <button type="submit" className={btnSecondarySm}>
+                        <SubmitButton className={btnSecondarySm} pendingLabel="Working…">
                           Reactivate
-                        </button>
+                        </SubmitButton>
                       </form>
                     )}
                   </div>
@@ -235,20 +236,12 @@ export default async function PartiesPage({
                           {p.is_active ? (
                             <form action={deletePartyAction}>
                               <input type="hidden" name="id" value={p.id} />
-                              <button
-                                type="submit"
-                                className={btnDangerSm}
-                                title="A party with bills or payments is deactivated instead of deleted."
-                              >
-                                Delete
-                              </button>
+                              <SubmitButton className={btnDangerSm} pendingLabel="Working…" title="A party with bills or payments is deactivated instead of deleted.">Delete</SubmitButton>
                             </form>
                           ) : (
                             <form action={reactivatePartyAction}>
                               <input type="hidden" name="id" value={p.id} />
-                              <button type="submit" className={btnSecondarySm}>
-                                Reactivate
-                              </button>
+                              <SubmitButton className={btnSecondarySm} pendingLabel="Working…">Reactivate</SubmitButton>
                             </form>
                           )}
                         </div>

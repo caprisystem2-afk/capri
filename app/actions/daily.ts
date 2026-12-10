@@ -29,6 +29,7 @@ import {
 } from "@/lib/db";
 import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import { dailyTypeMeta } from "@/lib/daily-math";
 import {
   standaloneOverpaymentMessage,
@@ -389,6 +390,23 @@ export async function addDailyEntryAction(
 
   const parsed = await parseEntryForm(formData, orgId);
   if ("ok" in parsed) return parsed;
+
+  // Double-submit guard: an identical entry saved seconds ago is
+  // returned as-is instead of posting a second ledger row.
+  const dupEntry = await findRecentDuplicate("daily_entries", {
+    organization_id: orgId,
+    entry_type: parsed.type,
+    amount: parsed.amount,
+    date: parsed.date,
+    party_id: parsed.partyId,
+    vendor_id: parsed.vendorId,
+    employee_name: parsed.employeeName,
+    note: parsed.note,
+  });
+  if (dupEntry) {
+    const meta = dailyTypeMeta(parsed.type);
+    return done(`Entry save ho gayi: ${meta?.shortLabel ?? parsed.type} ${formatRs(parsed.amount)}.`);
+  }
 
   const posted = await postLedgerRow(orgId, parsed);
   if ("ok" in posted) return posted;

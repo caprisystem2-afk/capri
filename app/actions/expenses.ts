@@ -14,6 +14,7 @@ import { getExpenseCategories, getExpenses, getOrganizationId } from "@/lib/db";
 import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
 import { EXPENSE_CATEGORY_COLORS } from "@/lib/types";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
@@ -63,6 +64,15 @@ export async function addExpenseAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupExp = await findRecentDuplicate("expenses", {
+    organization_id: orgId,
+    category_id: categoryId,
+    amount,
+    date,
+    description,
+  });
+  if (dupExp) return done(`Expense of ${formatRs(amount)} (${category.name}) saved.`);
 
   const supabase = await createClient();
   const { error } = await supabase.from("expenses").insert({

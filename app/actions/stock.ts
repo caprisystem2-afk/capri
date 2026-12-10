@@ -11,6 +11,7 @@ import { getOrganizationId, getProducts } from "@/lib/db";
 import { parseQtyInput, todayISO } from "@/lib/money";
 import { availableStock } from "@/lib/calc";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
@@ -40,6 +41,16 @@ export async function stockInAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupIn = await findRecentDuplicate("stock_movements", {
+    organization_id: orgId,
+    product_id: productId,
+    type: "in",
+    qty_in: qty,
+    date,
+    remarks,
+  });
+  if (dupIn) return done(`Stock In saved: ${qty} ${product.unit} of "${product.name}".`);
 
   const supabase = await createClient();
   const { error } = await supabase.from("stock_movements").insert({
@@ -93,6 +104,17 @@ export async function adjustStockAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupAdj = await findRecentDuplicate("stock_movements", {
+    organization_id: orgId,
+    product_id: productId,
+    type: "adjustment",
+    qty_in: adj > 0 ? adj : 0,
+    qty_out: adj < 0 ? -adj : 0,
+    date,
+    remarks: reason,
+  });
+  if (dupAdj) return done(`Stock adjusted by ${adj} ${product.unit} for "${product.name}".`);
 
   const supabase = await createClient();
   const { error } = await supabase.from("stock_movements").insert({

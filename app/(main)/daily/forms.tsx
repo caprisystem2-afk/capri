@@ -19,6 +19,7 @@ import type { ActionState } from "@/app/actions/products";
 import { DAILY_ENTRY_TYPES, dailyTypeMeta } from "@/lib/daily-math";
 import type { DailyEntry, ExpenseCategory, Party, Vendor } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import {
   btnDangerSm,
   btnPrimary,
@@ -248,16 +249,15 @@ export function AddEntryForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(addDailyEntryAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <EntryFields data={data} />
       <div className="flex items-end justify-end sm:col-span-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Save ho raha hai…" : "Entry Save Karo"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Save ho raha hai…">Entry Save Karo</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -276,17 +276,16 @@ export function EditEntryForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(updateDailyEntryAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={entry.id} />
       <EntryFields data={data} entry={entry} />
       <div className="flex items-end justify-end sm:col-span-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Save ho raha hai…" : "Changes Save Karo"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Save ho raha hai…">Changes Save Karo</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -308,21 +307,7 @@ export function DeleteEntryButton({
     <form action={deleteDailyEntryAction}>
       <input type="hidden" name="id" value={entryId} />
       <input type="hidden" name="date" value={date} />
-      <button
-        type="submit"
-        onClick={(e) => {
-          if (
-            !window.confirm(
-              `Ye entry (${amountLabel}) delete kar dein? Us ka asar har jagah se wapas ho jayega.`,
-            )
-          ) {
-            e.preventDefault();
-          }
-        }}
-        className={btnDangerSm}
-      >
-        Delete
-      </button>
+      <ConfirmSubmitButton confirmMessage={`Ye entry (${amountLabel}) delete kar dein? Us ka asar har jagah se wapas ho jayega.`} className={btnDangerSm}>Delete</ConfirmSubmitButton>
     </form>
   );
 }
@@ -337,11 +322,12 @@ export function SetBankBalanceForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(setBankBalanceAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={date} className={inputCls} />
@@ -364,9 +350,7 @@ export function SetBankBalanceForm({
         balance khud update hota rahega.
       </p>
       <div className="flex items-end justify-end sm:col-span-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Save ho raha hai…" : "Balance Set Karo"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Save ho raha hai…">Balance Set Karo</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />

@@ -16,6 +16,7 @@ import { getInvoices, getOrganizationId, getParties, getPayments } from "@/lib/d
 import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
 import { partyBalance } from "@/lib/calc";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
@@ -56,6 +57,25 @@ export async function receivePaymentAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupPay = await findRecentDuplicate("payments", {
+    organization_id: orgId,
+    party_id: partyId,
+    amount,
+    date,
+    invoice_id: invoiceId,
+    remarks,
+  });
+  if (dupPay) {
+    const balance = await partyBalance(partyId);
+    const balanceNote =
+      balance < 0
+        ? ` Credit ${formatRs(-balance)}.`
+        : ` Remaining balance ${formatRs(balance)}.`;
+    return done(
+      `Payment of ${formatRs(amount)} received from "${party.name}".${balanceNote}`,
+    );
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.from("payments").insert({

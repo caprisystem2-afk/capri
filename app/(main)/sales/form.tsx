@@ -13,6 +13,7 @@ import { quickAddPartyAction } from "@/app/actions/parties";
 import { formatRs, todayISO } from "@/lib/money";
 import type { Party, Product } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import { btnPrimary, btnSecondary, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: CreateInvoiceState = { ok: false, message: "" };
@@ -52,6 +53,7 @@ export interface BillFormData {
 export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?: () => void }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(createInvoiceAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   const [parties, setParties] = useState<Party[]>(data.parties);
   const [partyFilter, setPartyFilter] = useState("");
   const [partyId, setPartyId] = useState("");
@@ -193,7 +195,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
   );
 
   return (
-    <form action={formAction}>
+    <form action={formAction} onSubmit={guardSubmit}>
       <input type="hidden" name="party_id" value={partyId} />
       <input type="hidden" name="vendor_id" value={vendorId} />
       <input type="hidden" name="vendor_reference" value={vendorRef} />
@@ -476,12 +478,12 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
 
       {/* Actions */}
       <div className="mt-4 flex flex-wrap justify-end gap-3">
-        <button type="submit" name="intent" value="save" disabled={pending || hasStockError} className={btnPrimary}>
-          {pending ? "Saving…" : "Save"}
-        </button>
-        <button type="submit" name="intent" value="print" disabled={pending || hasStockError} className={btnPrimary}>
-          {pending ? "Saving…" : "Save & Print"}
-        </button>
+        <SubmitButton name="intent" value="save" disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
+          Save
+        </SubmitButton>
+        <SubmitButton name="intent" value="print" disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
+          Save &amp; Print
+        </SubmitButton>
         <button type="button" onClick={() => (onCancel ? onCancel() : router.push("/sales"))} className={btnSecondary}>
           Cancel
         </button>

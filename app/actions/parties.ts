@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrganizationId } from "@/lib/db";
 import { parseAmountInput } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import type { ActionState } from "./products";
 
 const fail = (message: string): ActionState => ({ ok: false, message });
@@ -43,6 +44,14 @@ export async function addPartyAction(
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
 
+  const dupParty = await findRecentDuplicate("parties", {
+    organization_id: orgId,
+    name: f.name,
+    phone: f.phone,
+    opening_balance: f.openingBalance,
+  });
+  if (dupParty) return done(`Party "${f.name}" saved.`);
+
   const supabase = await createClient();
   const { error } = await supabase.from("parties").insert({
     organization_id: orgId,
@@ -74,6 +83,15 @@ export async function quickAddPartyAction(
   }
   const orgId = await getOrganizationId();
   if (!orgId) return { ok: false, message: NO_ORG, partyId: null };
+  const dupQuick = await findRecentDuplicate("parties", {
+    organization_id: orgId,
+    name: f.name,
+    phone: f.phone,
+    opening_balance: f.openingBalance,
+  });
+  if (dupQuick) {
+    return { ok: true, message: `Party "${f.name}" added.`, partyId: String(dupQuick.id) };
+  }
   const supabase = await createClient();
   const { data: party, error } = await supabase
     .from("parties")

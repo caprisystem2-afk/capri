@@ -3,6 +3,7 @@
 // deactivate. All figures are derived live from stock_movements.
 
 import { getProducts, getStockMovements } from "@/lib/db";
+import { SubmitButton } from "@/components/submit-button";
 import { availableStockMap } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
 import { AddProductModal, AdjustStockModal, EditProductModal, ImportExcelModal, StockInModal } from "./forms";
@@ -330,9 +331,9 @@ export default async function StockPage({
                 <EditProductModal product={p} />
                 <form action={p.is_active ? deactivateProductAction : reactivateProductAction}>
                   <input type="hidden" name="id" value={p.id} />
-                  <button type="submit" className={btnSecondarySm}>
+                  <SubmitButton className={btnSecondarySm} pendingLabel="Working…">
                     {p.is_active ? "Deactivate" : "Reactivate"}
-                  </button>
+                  </SubmitButton>
                 </form>
               </li>
             ))}

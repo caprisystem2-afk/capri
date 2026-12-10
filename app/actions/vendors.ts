@@ -26,6 +26,7 @@ import {
 } from "@/lib/db";
 import { formatRs, parseAmountInput, todayISO } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import {
   billVendorCost,
   overpaymentMessage,
@@ -116,6 +117,13 @@ export async function addVendorAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupVendor = await findRecentDuplicate("vendors", {
+    organization_id: orgId,
+    name,
+    phone: phone === "" ? null : phone,
+  });
+  if (dupVendor) return done(`Vendor "${name}" added.`);
 
   const supabase = await createClient();
   const base = {
@@ -291,6 +299,21 @@ export async function recordVendorPaymentAction(
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
 
+  const dupVp = await findRecentDuplicate("vendor_payments", {
+    organization_id: orgId,
+    vendor_id: vendorId,
+    invoice_id: invoiceId,
+    amount,
+    payment_date: paymentDate,
+    status: "active",
+  });
+  if (dupVp) {
+    return done(
+      `Vendor payment of ${formatRs(amount)} recorded for Bill ${invoice.invoice_no}. ` +
+        `Remaining vendor balance: ${formatRs(pending - amount)}.`,
+    );
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.from("vendor_payments").insert({
     organization_id: orgId,
@@ -369,6 +392,21 @@ export async function recordStandaloneVendorPaymentAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupStandalone = await findRecentDuplicate("vendor_payments", {
+    organization_id: orgId,
+    vendor_id: vendorId,
+    invoice_id: null,
+    amount,
+    payment_date: paymentDate,
+    status: "active",
+  });
+  if (dupStandalone) {
+    return done(
+      `Vendor payment of ${formatRs(amount)} recorded for ${vendor.name}. ` +
+        `Remaining closing balance (payable): ${formatRs(closing - amount)}.`,
+    );
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.from("vendor_payments").insert({

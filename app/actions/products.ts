@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOrganizationId } from "@/lib/db";
 import { parseQtyInput } from "@/lib/money";
 import { requireAuth } from "@/lib/auth";
+import { findRecentDuplicate } from "@/lib/dedupe";
 import { todayISO } from "@/lib/money";
 
 export type ActionState = { ok: boolean; message: string };
@@ -40,6 +41,14 @@ export async function addProductAction(
 
   const orgId = await getOrganizationId();
   if (!orgId) return fail(NO_ORG);
+
+  const dupProduct = await findRecentDuplicate("products", {
+    organization_id: orgId,
+    name,
+    unit,
+    opening_stock: openingStock,
+  });
+  if (dupProduct) return done(`Product "${name}" saved.`);
 
   const supabase = await createClient();
   const { data: product, error } = await supabase

@@ -18,6 +18,7 @@ import { MAX_IMPORT_ROWS } from "@/lib/stock-excel";
 import { todayISO } from "@/lib/money";
 import type { Product } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import { btnPrimary, btnSecondary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
@@ -39,11 +40,12 @@ function Message({ state }: { state: ActionState }) {
 
 export function AddProductForm({ onSuccess }: { onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(addProductAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Product Name *
         <input name="name" required className={inputCls} placeholder="e.g. Item A" />
@@ -70,9 +72,7 @@ export function AddProductForm({ onSuccess }: { onSuccess?: () => void }) {
         <input name="low_stock_level" type="number" min="0" step="any" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Add Product"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Add Product</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -83,11 +83,12 @@ export function AddProductForm({ onSuccess }: { onSuccess?: () => void }) {
 
 export function StockInForm({ products, onSuccess }: { products: Product[]; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(stockInAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
@@ -114,9 +115,7 @@ export function StockInForm({ products, onSuccess }: { products: Product[]; onSu
         <input name="remarks" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Add Stock"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Add Stock</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -127,11 +126,12 @@ export function StockInForm({ products, onSuccess }: { products: Product[]; onSu
 
 export function AdjustStockForm({ products, onSuccess }: { products: Product[]; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(adjustStockAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
@@ -165,9 +165,7 @@ export function AdjustStockForm({ products, onSuccess }: { products: Product[]; 
         <input name="reason" required className={inputCls} placeholder="e.g. Damaged goods" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Adjust Stock"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Adjust Stock</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -178,11 +176,12 @@ export function AdjustStockForm({ products, onSuccess }: { products: Product[]; 
 
 export function EditProductForm({ product, onSuccess }: { product: Product; onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(updateProductAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={product.id} />
       <label className={labelCls}>
         Name *
@@ -209,9 +208,7 @@ export function EditProductForm({ product, onSuccess }: { product: Product; onSu
         />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Save Changes"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Save Changes</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -234,8 +231,9 @@ export function ImportExcelForm() {
     importStockExcelAction,
     initialImportState,
   );
+  const guardSubmit = useSubmitGuard(pending);
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} onSubmit={guardSubmit} className="flex flex-col gap-3">
       <p className="text-sm text-gray-600">
         Import products from an Excel file.{" "}
         <a href="/api/stock/export" className="font-semibold text-[#023f30] underline">
@@ -282,9 +280,7 @@ export function ImportExcelForm() {
         />
       </label>
       <div className="flex justify-end">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Importing…" : "Import"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Importing…">Import</SubmitButton>
       </div>
       {state.message && (
         <div

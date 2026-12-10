@@ -6,6 +6,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import { saveSettingsAction } from "@/app/actions/settings";
 import { restoreBackupAction } from "@/app/actions/backup";
 import type { ActionState } from "@/app/actions/products";
@@ -35,8 +36,9 @@ function Message({ state }: { state: ActionState }) {
 
 export function SettingsForm({ settings }: { settings: Settings }) {
   const [state, formAction, pending] = useActionState(saveSettingsAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   return (
-    <form action={formAction} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Business Name *
         <input name="business_name" required defaultValue={settings.business_name} className={inputCls} />
@@ -64,9 +66,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         </span>
       </label>
       <div className="flex items-end justify-end">
-        <button type="submit" disabled={pending} className={btnCls}>
-          {pending ? "Saving…" : "Save Settings"}
-        </button>
+        <SubmitButton className={btnCls} pendingLabel="Saving…">Save Settings</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -77,6 +77,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
 export function RestoreBackupForm() {
   const [state, formAction, pending] = useActionState(restoreBackupAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   return (
     <form
       action={formAction}
@@ -87,7 +88,9 @@ export function RestoreBackupForm() {
           )
         ) {
           e.preventDefault();
+          return;
         }
+        guardSubmit(e);
       }}
       className="mt-3 flex flex-wrap items-end gap-3"
     >
@@ -101,13 +104,12 @@ export function RestoreBackupForm() {
           className="rounded border border-gray-300 px-3 py-2 text-sm text-black"
         />
       </label>
-      <button
-        type="submit"
-        disabled={pending}
+      <SubmitButton
         className="rounded border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+        pendingLabel="Restoring…"
       >
-        {pending ? "Restoring…" : "Restore Backup"}
-      </button>
+        Restore Backup
+      </SubmitButton>
       <div className="w-full">
         <Message state={state} />
         <p className="mt-2 text-xs text-gray-500">

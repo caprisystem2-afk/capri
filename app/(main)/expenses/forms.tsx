@@ -18,6 +18,7 @@ import type { ActionState } from "@/app/actions/products";
 import { todayISO } from "@/lib/money";
 import type { Expense, ExpenseCategory } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import { btnDangerSm, btnPrimary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 // Colour helpers live in lib/expense-colors.ts (no client directive) —
 // the server-rendered Expenses page calls them, and a Server Component
@@ -124,11 +125,12 @@ export function AddExpenseForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(addExpenseAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         Date *
         <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
@@ -146,9 +148,7 @@ export function AddExpenseForm({
         <input name="description" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Add Expense"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Add Expense</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -167,11 +167,12 @@ export function EditExpenseForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(updateExpenseAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={expense.id} />
       <label className={labelCls}>
         Date *
@@ -198,9 +199,7 @@ export function EditExpenseForm({
         <input name="description" defaultValue={expense.description} className={inputCls} />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Save Changes"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Save Changes</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -213,32 +212,19 @@ export function DeleteExpenseButton({ expenseId, amountLabel }: { expenseId: str
   return (
     <form action={deleteExpenseAction}>
       <input type="hidden" name="id" value={expenseId} />
-      <button
-        type="submit"
-        onClick={(e) => {
-          if (
-            !window.confirm(
-              `Delete this expense of ${amountLabel}? This cannot be undone.`,
-            )
-          ) {
-            e.preventDefault();
-          }
-        }}
-        className={btnDangerSm}
-      >
-        Delete
-      </button>
+      <ConfirmSubmitButton confirmMessage={`Delete this expense of ${amountLabel}? This cannot be undone.`} className={btnDangerSm}>Delete</ConfirmSubmitButton>
     </form>
   );
 }
 
 export function AddCategoryForm({ onSuccess }: { onSuccess?: () => void }) {
   const [state, formAction, pending] = useActionState(addCategoryAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className={labelCls}>
         New Category Name *
         <input name="name" required className={inputCls} placeholder="e.g. Stationery" />
@@ -247,9 +233,7 @@ export function AddCategoryForm({ onSuccess }: { onSuccess?: () => void }) {
         <ColorPicker />
       </div>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Add Category"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Add Category</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -267,11 +251,12 @@ export function RenameCategoryForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction, pending] = useActionState(updateCategoryAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={category.id} />
       <label className={labelCls}>
         Category Name *
@@ -287,9 +272,7 @@ export function RenameCategoryForm({
         <ColorPicker defaultValue={category.color ?? ""} />
       </div>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : "Rename"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">Rename</SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />

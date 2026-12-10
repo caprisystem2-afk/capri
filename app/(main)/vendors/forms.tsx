@@ -37,6 +37,7 @@ import {
 import { formatRs, todayISO } from "@/lib/money";
 import type { Vendor } from "@/lib/types";
 import { Modal } from "@/components/modal";
+import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import {
   btnDangerSm,
   btnPrimary,
@@ -76,13 +77,14 @@ export function VendorForm({
     editing ? updateVendorAction : addVendorAction,
     initialState,
   );
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     // Stay open when the save carried a warning the user must read
     // (opening balance not saved yet, before the SQL update runs).
     if (state.ok && !state.message.includes("not saved yet")) onSuccess?.();
   }, [state.ok, state.message, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {vendor && <input type="hidden" name="id" value={vendor.id} />}
       <label className={labelCls}>
         Vendor Name *
@@ -127,9 +129,9 @@ export function VendorForm({
         </span>
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending} className={btnPrimary}>
-          {pending ? "Saving…" : editing ? "Save Changes" : "Add Vendor"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">
+          {editing ? "Save Changes" : "Add Vendor"}
+        </SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -170,9 +172,9 @@ export function ReactivateVendorButton({ vendor }: { vendor: Vendor }) {
   return (
     <form action={reactivateVendorAction}>
       <input type="hidden" name="id" value={vendor.id} />
-      <button type="submit" className={btnSecondarySm}>
+      <SubmitButton className={btnSecondarySm} pendingLabel="Working…">
         Reactivate
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -181,21 +183,7 @@ export function DeleteVendorButton({ vendor }: { vendor: Vendor }) {
   return (
     <form action={deleteVendorAction}>
       <input type="hidden" name="id" value={vendor.id} />
-      <button
-        type="submit"
-        onClick={(e) => {
-          if (
-            !window.confirm(
-              `Delete vendor ${vendor.name}? Bills already linked to this vendor keep their vendor. This cannot be undone.`,
-            )
-          ) {
-            e.preventDefault();
-          }
-        }}
-        className={btnDangerSm}
-      >
-        Delete
-      </button>
+      <ConfirmSubmitButton confirmMessage={`Delete vendor ${vendor.name}? Bills already linked to this vendor keep their vendor. This cannot be undone.`} className={btnDangerSm}>Delete</ConfirmSubmitButton>
     </form>
   );
 }
@@ -222,8 +210,9 @@ function VendorPaymentForm({
     recordVendorPaymentAction,
     initialState,
   );
+  const guardSubmit = useSubmitGuard(pending);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="vendor_id" value={vendorId} />
       <input type="hidden" name="invoice_id" value={bill.id} />
       <p className="text-sm text-gray-700 sm:col-span-2">
@@ -267,9 +256,9 @@ function VendorPaymentForm({
         <input name="note" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending || bill.pending <= 0} className={btnPrimary}>
-          {pending ? "Saving…" : "Pay vendor"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…" disabled={bill.pending <= 0}>
+          Pay vendor
+        </SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -339,11 +328,12 @@ function StandaloneVendorPaymentForm({
     recordStandaloneVendorPaymentAction,
     initialState,
   );
+  const guardSubmit = useSubmitGuard(pending);
   useEffect(() => {
     if (state.ok) onSuccess?.();
   }, [state.ok, onSuccess]);
   return (
-    <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <input type="hidden" name="vendor_id" value={vendorId} />
       <p className="text-sm text-gray-700 sm:col-span-2">
         Pay {vendorName} against their balance — for opening or old dues
@@ -387,9 +377,9 @@ function StandaloneVendorPaymentForm({
         <input name="note" className={inputCls} placeholder="Optional" />
       </label>
       <div className="flex items-end justify-end sm:col-start-2">
-        <button type="submit" disabled={pending || closingBalance <= 0} className={btnPrimary}>
-          {pending ? "Saving…" : "Pay vendor"}
-        </button>
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…" disabled={closingBalance <= 0}>
+          Pay vendor
+        </SubmitButton>
       </div>
       <div className="sm:col-span-2">
         <Message state={state} />
@@ -434,6 +424,7 @@ export function VoidVendorPaymentButton({ paymentId }: { paymentId: string }) {
     voidVendorPaymentAction,
     initialState,
   );
+  const guardSubmit = useSubmitGuard(pending);
 
   if (!showReason) {
     return (
@@ -444,7 +435,7 @@ export function VoidVendorPaymentButton({ paymentId }: { paymentId: string }) {
   }
 
   return (
-    <form action={formAction} className="min-w-55">
+    <form action={formAction} onSubmit={guardSubmit} className="min-w-55">
       <input type="hidden" name="vendor_payment_id" value={paymentId} />
       {state.message && !state.ok && <p className="mb-2 text-sm text-red-700">{state.message}</p>}
       <label className={labelCls}>
@@ -458,9 +449,7 @@ export function VoidVendorPaymentButton({ paymentId }: { paymentId: string }) {
         />
       </label>
       <div className="mt-2 flex gap-2">
-        <button type="submit" disabled={pending} className={btnDangerSm}>
-          {pending ? "Voiding…" : "Confirm void"}
-        </button>
+        <SubmitButton className={btnDangerSm} pendingLabel="Voiding…">Confirm void</SubmitButton>
         <button type="button" onClick={() => setShowReason(false)} className={btnSecondarySm}>
           Cancel
         </button>
