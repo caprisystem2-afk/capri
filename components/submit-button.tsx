@@ -50,9 +50,9 @@ export function ConfirmSubmitButton({
 }) {
   const { pending } = useFormStatus();
   const [clicked, setClicked] = useState(false);
-  useEffect(() => {
-    if (!pending) setClicked(false);
-  }, [pending]);
+  // Reset the click latch once the action finishes (adjusting
+  // state during render, per React docs — no effect needed).
+  if (!pending && clicked) setClicked(false);
   const busy = pending || clicked;
   return (
     <button
@@ -92,9 +92,9 @@ export function SubmitButton({
 }) {
   const { pending } = useFormStatus();
   const [clicked, setClicked] = useState(false);
-  useEffect(() => {
-    if (!pending) setClicked(false);
-  }, [pending]);
+  // Reset the click latch once the action finishes (adjusting
+  // state during render, per React docs — no effect needed).
+  if (!pending && clicked) setClicked(false);
   const busy = pending || clicked;
   return (
     <button

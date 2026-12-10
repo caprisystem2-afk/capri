@@ -151,6 +151,8 @@ try {
   expectText(body, "Rs. 25,000", "Step 3 — remaining balance is Rs. 25,000 (35,000 − 10,000)");
   await billForm.getByRole("button", { name: "Save & Print" }).click();
   await page.waitForURL(/\/sales\/[0-9a-f-]+$/, { timeout: 15000 });
+  // Loading skeleton shows first; wait for the real invoice.
+  await page.waitForSelector("text=SALES INVOICE", { timeout: 15000 });
   const invoiceUrl = page.url();
   const invoiceId = invoiceUrl.split("/").pop();
   body = await bodyText(page);
