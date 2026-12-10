@@ -192,7 +192,71 @@ export default async function DailyPage({
             pehli entry likho — ghar kharcha, vendor payment, party se payment, jo bhi ho.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          {/* Phone: one card per entry, so paisa aaya/gaya and the
+              bank balance are never hidden behind a sideways scroll. */}
+          <div className="mt-3 space-y-3 sm:hidden">
+            {rows.map((r) => (
+              <div key={r.key} className="rounded border border-[#cfe3d8] bg-white p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 font-semibold text-black">
+                    {r.typeLabel}
+                    {r.name && <span className="block text-sm font-normal text-gray-600">{r.name}</span>}
+                  </p>
+                  {r.amountIn > 0 ? (
+                    <p className="shrink-0 font-semibold whitespace-nowrap text-green-800 tabular-nums">
+                      +{formatRs(r.amountIn)}
+                    </p>
+                  ) : (
+                    <p className="shrink-0 font-semibold whitespace-nowrap text-red-800 tabular-nums">
+                      −{formatRs(r.amountOut)}
+                    </p>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  {r.time}
+                  {r.note && <> · {r.note}</>}
+                  {r.source && <> · {r.source} se</>}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
+                  <p className="text-sm text-gray-600">
+                    Bank Balance:{" "}
+                    <span className="font-semibold whitespace-nowrap text-black tabular-nums">
+                      {formatRs(r.balance)}
+                    </span>
+                  </p>
+                  {r.entry && sqlReady && (
+                    <div className="flex gap-2">
+                      <EditEntryModal data={formData} entry={r.entry} />
+                      <DeleteEntryButton
+                        entryId={r.entry.id}
+                        date={date}
+                        amountLabel={formatRs(r.entry.amount)}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            <div className="rounded border border-[#cfe3d8] bg-[#e9f4ec] p-3 text-sm text-black">
+              <p className="font-bold">Din ka Total</p>
+              <div className="mt-1 space-y-1 tabular-nums">
+                <p className="flex justify-between">
+                  <span>Aaya (In)</span>
+                  <span className="font-semibold text-green-800">{formatRs(totals.totalIn)}</span>
+                </p>
+                <p className="flex justify-between">
+                  <span>Gaya (Out)</span>
+                  <span className="font-semibold text-red-800">{formatRs(totals.totalOut)}</span>
+                </p>
+                <p className="flex justify-between border-t border-[#cfe3d8] pt-1">
+                  <span>Ab Bank Mein</span>
+                  <span className="font-bold">{formatRs(closing)}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-3 hidden overflow-x-auto sm:block">
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -255,12 +319,31 @@ export default async function DailyPage({
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </Section>
 
       {advances.length > 0 && (
         <Section title="Employee Advance — Kis ko Kitna Diya">
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 space-y-3 sm:hidden">
+            {advances.map((a) => (
+              <div key={a.name} className="rounded border border-[#cfe3d8] bg-white p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 font-semibold text-black">{a.name}</p>
+                  <p className="shrink-0 text-right">
+                    <span className="block text-xs text-gray-500">Advance Baqi</span>
+                    <span className="font-bold whitespace-nowrap text-black tabular-nums">
+                      {formatRs(a.balance)}
+                    </span>
+                  </p>
+                </div>
+                <p className="mt-1 text-sm text-gray-600 tabular-nums">
+                  Advance Diya: {formatRs(a.advance)} · Salary / Payment Diya: {formatRs(a.payment)}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 hidden overflow-x-auto sm:block">
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
