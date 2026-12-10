@@ -4,9 +4,9 @@
 // white/border, danger red), each in a standard and a small size.
 
 export const inputCls =
-  "rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]";
+  "min-w-0 rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]";
 
-export const labelCls = "flex flex-col gap-1 text-sm font-semibold text-black";
+export const labelCls = "flex min-w-0 flex-col gap-1 text-sm font-semibold text-black";
 
 const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]";

@@ -109,7 +109,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded border border-gray-300 bg-white px-2 py-1 text-sm font-semibold text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]"
+            className="flex shrink-0 items-center justify-center rounded border border-gray-300 bg-white px-2 py-1 text-sm font-semibold text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30] max-md:h-10 max-md:w-10 max-md:px-0 max-md:py-0"
           >
             ✕
           </button>

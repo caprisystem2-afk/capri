@@ -23,23 +23,30 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     // on the right.
     <div className="flex min-h-screen flex-col">
       {/* Top header — deep green, flat */}
-      <header className="flex shrink-0 items-center gap-4 bg-[#023f30] px-5 py-3 text-white">
-        <div className="flex shrink-0 items-center gap-3">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 bg-[#023f30] px-4 py-3 text-white sm:flex-nowrap sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
           <Image
             src="/logo.png"
             alt="Capri logo"
             width={457}
             height={311}
-            className="h-auto w-11"
+            className="h-auto w-11 shrink-0"
             priority
           />
-          <div className="leading-tight">
-            <p className="text-base font-bold">{settings.business_name}</p>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-base font-bold" title={settings.business_name}>
+              {settings.business_name}
+            </p>
             <p className="text-xs text-[#a8d5c2]">Trading &amp; Stock</p>
           </div>
         </div>
-        <NavLinks />
-        <form action={logoutAction} className="shrink-0">
+        {/* On phones the nav drops to its own full-width row under the
+            logo (still one row that scrolls, never wraps); from sm up
+            it sits in the header row exactly as before. */}
+        <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
+          <NavLinks />
+        </div>
+        <form action={logoutAction} className="ml-auto shrink-0 sm:ml-0">
           <button
             type="submit"
             className="rounded border border-[#0a5c45] bg-[#023f30] px-3 py-1.5 text-sm text-white hover:bg-[#0a5c45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -48,7 +55,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
           </button>
         </form>
       </header>
-      <main className="flex-1 p-6">{children}</main>
+      <main className="min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24">{children}</main>
       <ChatFab />
     </div>
   );
