@@ -10,7 +10,7 @@ import { getInvoices, getParties, getPayments } from "@/lib/db";
 import { formatRs } from "@/lib/money";
 import { partyBalance, partyLedger, partyTotals } from "@/lib/calc";
 import { EditPartyModal } from "../forms";
-import { DeletePaymentButton, ReceivePaymentModal } from "../../payments/forms";
+import { DeletePaymentButton, EditPaymentModal, ReceivePaymentModal } from "../../payments/forms";
 import {
   cardCls,
   cardLabelCls,
@@ -191,16 +191,19 @@ export default async function PartyDetailPage({
                     <span className="text-right font-semibold break-words text-black">{pay.remarks}</span>
                   </p>
                 ) : null}
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {pay.invoice_id ? (
                     <span
                       className="text-xs text-gray-500"
-                      title="A payment on a bill can only be removed by deleting the whole bill."
+                      title="A payment on a bill is edited or removed through the bill itself (Edit Bill / Delete Bill)."
                     >
-                      Delete with bill
+                      Edit/Delete with bill
                     </span>
                   ) : (
-                    <DeletePaymentButton paymentId={pay.id} amountLabel={formatRs(pay.amount)} />
+                    <>
+                      <EditPaymentModal payment={pay} />
+                      <DeletePaymentButton paymentId={pay.id} amountLabel={formatRs(pay.amount)} />
+                    </>
                   )}
                 </div>
               </div>
@@ -239,12 +242,15 @@ export default async function PartyDetailPage({
                       {pay.invoice_id ? (
                         <span
                           className="text-xs text-gray-500"
-                          title="A payment on a bill can only be removed by deleting the whole bill."
+                          title="A payment on a bill is edited or removed through the bill itself (Edit Bill / Delete Bill)."
                         >
-                          Delete with bill
+                          Edit/Delete with bill
                         </span>
                       ) : (
-                        <DeletePaymentButton paymentId={pay.id} amountLabel={formatRs(pay.amount)} />
+                        <div className="flex flex-wrap gap-2">
+                          <EditPaymentModal payment={pay} />
+                          <DeletePaymentButton paymentId={pay.id} amountLabel={formatRs(pay.amount)} />
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -255,7 +261,7 @@ export default async function PartyDetailPage({
           </>
         )}
         <p className="mt-3 text-xs text-gray-500">
-          Payments made on a bill can only be removed by deleting the whole bill.
+          Payments made on a bill are edited or removed through the bill itself (Edit Bill / Delete Bill).
         </p>
       </Section>
 

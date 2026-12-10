@@ -7,13 +7,13 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { receivePaymentAction, deletePaymentAction } from "@/app/actions/payments";
+import { receivePaymentAction, deletePaymentAction, updatePaymentAction } from "@/app/actions/payments";
 import type { ActionState } from "@/app/actions/products";
 import { todayISO } from "@/lib/money";
-import type { Party } from "@/lib/types";
+import type { Party, Payment } from "@/lib/types";
 import { Modal } from "@/components/modal";
 import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
-import { btnDangerSm, btnPrimary, inputCls, labelCls } from "@/components/form-styles";
+import { btnDangerSm, btnPrimary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
 
@@ -144,5 +144,68 @@ export function DeletePaymentButton({ paymentId, amountLabel }: { paymentId: str
       <input type="hidden" name="id" value={paymentId} />
       <ConfirmSubmitButton confirmMessage={`Delete this payment of ${amountLabel}? The party balance will go back up. This cannot be undone.`} className={btnDangerSm}>Delete</ConfirmSubmitButton>
     </form>
+  );
+}
+
+/** Edit a standalone payment. Bill-linked payments are edited
+ *  through Edit Bill, so this is only offered for standalone ones. */
+function EditPaymentForm({
+  payment,
+  onSuccess,
+}: {
+  payment: Payment;
+  onSuccess?: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(updatePaymentAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
+  return (
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <input type="hidden" name="id" value={payment.id} />
+      <label className={labelCls}>
+        Date *
+        <input name="date" type="date" required defaultValue={payment.date} className={inputCls} />
+      </label>
+      <label className={labelCls}>
+        Amount (Rs.) *
+        <input
+          name="amount"
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          defaultValue={payment.amount / 100}
+          className={inputCls}
+        />
+      </label>
+      <label className={`${labelCls} sm:col-span-2`}>
+        Remarks
+        <input name="remarks" defaultValue={payment.remarks} className={inputCls} placeholder="Optional" />
+      </label>
+      <div className="flex items-end justify-end sm:col-start-2">
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">
+          Save Changes
+        </SubmitButton>
+      </div>
+      <div className="sm:col-span-2">
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function EditPaymentModal({ payment }: { payment: Payment }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnSecondarySm}>
+        Edit
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Edit Payment">
+        <EditPaymentForm payment={payment} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
   );
 }

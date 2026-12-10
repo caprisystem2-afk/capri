@@ -134,3 +134,54 @@ export async function deletePaymentAction(formData: FormData): Promise<void> {
     )}`,
   );
 }
+
+/**
+ * Edit a STANDALONE payment (amount, date, remarks). The party
+ * balance and ledger are derived, so they follow automatically.
+ * A bill-linked payment is edited through Edit Bill (its paid
+ * amount), keeping bill, payment and stock in step.
+ */
+export async function updatePaymentAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAuth();
+  const id = String(formData.get("id") ?? "");
+  const date = validDate(String(formData.get("date") ?? "").trim());
+  const amount = parseAmountInput(String(formData.get("amount") ?? ""));
+  const remarks = String(formData.get("remarks") ?? "").trim();
+  if (!id) return fail("Missing payment.");
+
+  const payments = await getPayments();
+  const payment = payments.find((p) => p.id === id);
+  if (!payment) return fail("Payment not found.");
+  if (payment.invoice_id) {
+    return fail(
+      "This payment is linked to a bill. Edit the bill's paid amount instead (Edit Bill on the bill).",
+    );
+  }
+  if (amount === null || amount <= 0) {
+    return fail("Amount must be a number more than 0.");
+  }
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("payments")
+    .update({ date, amount, remarks })
+    .eq("id", id)
+    .eq("organization_id", orgId);
+  if (error) return fail(error.message);
+
+  const balance = await partyBalance(payment.party_id);
+  revalidatePath(`/parties/${payment.party_id}`);
+  revalidatePath("/parties");
+  revalidatePath("/");
+  const balanceNote =
+    balance < 0
+      ? ` Credit ${formatRs(-balance)}.`
+      : ` Remaining balance ${formatRs(balance)}.`;
+  return done(`Payment updated to ${formatRs(amount)}.${balanceNote}`);
+}
