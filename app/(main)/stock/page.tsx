@@ -6,7 +6,7 @@ import { getProducts, getStockMovements } from "@/lib/db";
 import { SubmitButton } from "@/components/submit-button";
 import { availableStockMap } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
-import { AddProductModal, AdjustStockModal, EditProductModal, ImportExcelModal, StockInModal } from "./forms";
+import { AddProductModal, AdjustStockModal, EditProductModal, ImportExcelModal, StockInModal , EditMovementModal, DeleteMovementButton } from "./forms";
 import { btnSecondary, btnSecondarySm } from "@/components/form-styles";
 import {
   cardCls,
@@ -57,9 +57,9 @@ function Section({
 export default async function StockPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; msg?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, msg } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
 
   const [products, movements] = await Promise.all([
@@ -91,6 +91,8 @@ export default async function StockPage({
   });
   const productName = (id: string) =>
     products.find((p) => p.id === id)?.name ?? "Unknown product";
+  const productUnit = (id: string) =>
+    products.find((p) => p.id === id)?.unit ?? "";
 
   return (
     <div>
@@ -229,6 +231,12 @@ export default async function StockPage({
         )}
       </Section>
 
+      {msg && (
+        <p className="mt-4 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
+          {msg}
+        </p>
+      )}
+
       <Section title="Stock History">
         {historyRows.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">
@@ -271,6 +279,16 @@ export default async function StockPage({
                     <span className="text-right font-semibold break-words text-black">{m.remarks}</span>
                   </p>
                 ) : null}
+                {m.type !== "sale" ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <EditMovementModal movement={m} productName={productName(m.product_id)} unit={productUnit(m.product_id)} />
+                    <DeleteMovementButton movement={m} productName={productName(m.product_id)} />
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-gray-500">
+                    Sale entry — edit or delete the bill to change it.
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -286,6 +304,7 @@ export default async function StockPage({
                   <th className={thNumCls}>Balance</th>
                   <th className={thCls}>Reference</th>
                   <th className={thCls}>Remarks</th>
+                  <th className={thCls}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -299,6 +318,16 @@ export default async function StockPage({
                     <td className={tdNumCls}>{m.balance.toLocaleString("en-US")}</td>
                     <td className="py-2 pr-3">{m.ref_id ?? "—"}</td>
                     <td className="py-2 pr-3">{m.remarks || "—"}</td>
+                    <td className="py-2 pr-3">
+                      {m.type !== "sale" ? (
+                        <div className="flex flex-wrap gap-2">
+                          <EditMovementModal movement={m} productName={productName(m.product_id)} unit={productUnit(m.product_id)} />
+                          <DeleteMovementButton movement={m} productName={productName(m.product_id)} />
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-500">From bill</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -9,17 +9,22 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { addProductAction, updateProductAction, type ActionState } from "@/app/actions/products";
-import { adjustStockAction, stockInAction } from "@/app/actions/stock";
+import {
+  adjustStockAction,
+  deleteStockMovementAction,
+  stockInAction,
+  updateStockMovementAction,
+} from "@/app/actions/stock";
 import {
   importStockExcelAction,
   type ImportStockResult,
 } from "@/app/actions/stock-excel";
 import { MAX_IMPORT_ROWS } from "@/lib/stock-excel";
 import { todayISO } from "@/lib/money";
-import type { Product } from "@/lib/types";
+import type { Product, StockMovement } from "@/lib/types";
 import { Modal } from "@/components/modal";
-import { SubmitButton, useSubmitGuard } from "@/components/submit-button";
-import { btnPrimary, btnSecondary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
+import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
+import { btnDangerSm, btnPrimary, btnSecondary, btnSecondarySm, inputCls, labelCls } from "@/components/form-styles";
 
 const initialState: ActionState = { ok: false, message: "" };
 
@@ -377,5 +382,131 @@ export function EditProductModal({ product }: { product: Product }) {
         <EditProductForm product={product} onSuccess={() => setOpen(false)} />
       </Modal>
     </>
+  );
+}
+
+/** Edit one manual stock entry (opening / Stock In / adjustment).
+ *  Sale entries are never offered here — they belong to bills. */
+function EditMovementForm({
+  movement,
+  productName,
+  unit,
+  onSuccess,
+}: {
+  movement: StockMovement;
+  productName: string;
+  unit: string;
+  onSuccess?: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(updateStockMovementAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
+  const signed = movement.qty_in - movement.qty_out;
+  return (
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <input type="hidden" name="id" value={movement.id} />
+      <label className={labelCls}>
+        Date *
+        <input name="date" type="date" required defaultValue={movement.date} className={inputCls} />
+      </label>
+      {movement.type === "adjustment" ? (
+        <label className={labelCls}>
+          Adjustment ({unit}) *
+          <input
+            name="adjustment"
+            type="number"
+            step="any"
+            required
+            defaultValue={signed}
+            className={inputCls}
+            placeholder="e.g. 10 or -5"
+          />
+        </label>
+      ) : (
+        <label className={labelCls}>
+          Quantity ({unit}) *
+          <input
+            name="quantity"
+            type="number"
+            min="0"
+            step="any"
+            required
+            defaultValue={movement.qty_in}
+            className={inputCls}
+          />
+        </label>
+      )}
+      <label className={`${labelCls} sm:col-span-2`}>
+        {movement.type === "adjustment" ? "Reason *" : "Remarks"}
+        <input
+          name="remarks"
+          defaultValue={movement.remarks}
+          required={movement.type === "adjustment"}
+          className={inputCls}
+          placeholder={movement.type === "adjustment" ? "e.g. damaged stock" : "Optional"}
+        />
+      </label>
+      <p className="text-sm text-gray-600 sm:col-span-2">
+        Editing this entry recalculates the available stock of {productName} right away.
+      </p>
+      <div className="flex items-end justify-end sm:col-start-2">
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">
+          Save Changes
+        </SubmitButton>
+      </div>
+      <div className="sm:col-span-2">
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function EditMovementModal({
+  movement,
+  productName,
+  unit,
+}: {
+  movement: StockMovement;
+  productName: string;
+  unit: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnSecondarySm}>
+        Edit
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Edit Stock Entry — ${productName}`}>
+        <EditMovementForm
+          movement={movement}
+          productName={productName}
+          unit={unit}
+          onSuccess={() => setOpen(false)}
+        />
+      </Modal>
+    </>
+  );
+}
+
+export function DeleteMovementButton({
+  movement,
+  productName,
+}: {
+  movement: StockMovement;
+  productName: string;
+}) {
+  const qty = movement.qty_in - movement.qty_out;
+  return (
+    <form action={deleteStockMovementAction}>
+      <input type="hidden" name="id" value={movement.id} />
+      <ConfirmSubmitButton
+        confirmMessage={`Delete this stock entry (${qty > 0 ? "+" : ""}${qty} of ${productName}, ${movement.date})? Available stock will change right away.`}
+        className={btnDangerSm}
+      >
+        Delete
+      </ConfirmSubmitButton>
+    </form>
   );
 }
