@@ -62,7 +62,7 @@ export default async function StockReportPage({
           {query === "" ? "No products yet." : "No products match this search."}
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="mt-4 overflow-x-auto rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>

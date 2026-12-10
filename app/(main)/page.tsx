@@ -23,7 +23,7 @@ function Card({
   sub?: string;
 }) {
   return (
-    <div className="rounded border border-[#cfe3d8] bg-white p-5">
+    <div className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <h2 className="text-sm font-semibold text-gray-600">{title}</h2>
       <p className="mt-2 text-3xl font-bold text-black">{big}</p>
       {sub && <p className="mt-1 text-sm text-gray-600">{sub}</p>}
@@ -74,7 +74,7 @@ export default async function DashboardPage() {
         <Card title="Pending Payments" big={formatRs(pending)} sub="Still to be received from all parties" />
       </div>
 
-      <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+      <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
         <h2 className="text-base font-bold text-black">Business Summary — Today</h2>
         <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
@@ -97,7 +97,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+      <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
         <h2 className="text-base font-bold text-black">
           Business Summary — This Month ({monthStart} to {today})
         </h2>

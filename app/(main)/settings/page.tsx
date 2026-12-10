@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
       </div>

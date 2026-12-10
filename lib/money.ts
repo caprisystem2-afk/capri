@@ -11,7 +11,8 @@ export function toPaisa(rupees: number): number {
 
 /** Format integer paisa for display, e.g. 2500000 -> "Rs. 25,000". */
 export function formatRs(paisa: number): string {
-  const rupees = paisa / 100;
+  // Normalize -0 (from negating a zero amount) so it never shows "Rs. -0".
+  const rupees = (paisa === 0 ? 0 : paisa) / 100;
   const formatted = rupees.toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,

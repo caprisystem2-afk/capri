@@ -29,7 +29,7 @@ export function ReportHeader({
 
 /** Shared filter-form styling: same plain inputs as the other pages. */
 export const filterFormClass = "mt-4 flex flex-wrap items-end gap-2 print:hidden";
-export const filterLabelClass = "flex flex-col gap-1 text-sm font-semibold text-black";
-export const filterInputClass = "rounded border border-gray-300 px-3 py-2 text-sm text-black";
+export const filterLabelClass = "flex min-w-[9.75rem] flex-1 flex-col gap-1 text-sm font-semibold text-black sm:min-w-0 sm:flex-none";
+export const filterInputClass = "w-full min-w-0 rounded border border-gray-300 px-3 py-2 text-sm text-black sm:w-auto";
 export const filterButtonClass =
   "rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100";
