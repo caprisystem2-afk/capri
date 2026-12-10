@@ -181,6 +181,60 @@ export interface Expense {
   created_at: string;
 }
 
+/**
+ * Daily page (roz ka hisab) entry kinds. Money in/out of the
+ * bank/cash book is derived from the kind — see lib/daily-math.ts.
+ * Each kind posts to the existing ledgers automatically:
+ * expenses, party payments, or vendor payments.
+ */
+export type DailyEntryType =
+  | "home_expense"
+  | "office_expense"
+  | "employee_advance"
+  | "employee_payment"
+  | "vendor_payment"
+  | "receivable_received"
+  | "payable_paid"
+  | "other_income"
+  | "other_expense";
+
+/** One row of the Daily page cash book. The row is the journal:
+ *  linked_table/linked_id point at the ledger row it created
+ *  (an expense, a party payment, or a vendor payment), so editing
+ *  or deleting the daily entry reverses that ledger effect. Kinds
+ *  that post nowhere (other income, employee advance) have both
+ *  null — they move the bank balance only. */
+export interface DailyEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  entry_type: DailyEntryType;
+  /** Amount in paisa, always positive; direction comes from the type. */
+  amount: number;
+  party_id: string | null;
+  vendor_id: string | null;
+  /** Free-text employee name for advance/payment entries. */
+  employee_name: string | null;
+  /** Expense category used when the entry posted an expense. */
+  category_id: string | null;
+  note: string;
+  linked_table: "expenses" | "payments" | "vendor_payments" | null;
+  linked_id: string | null;
+  created_at: string; // ISO date-time
+}
+
+/** An explicitly set bank/cash opening balance for one day
+ *  ("Bank Balance Set Karo"). Days without a row carry the
+ *  previous day's closing forward — see lib/daily-math.ts. */
+export interface DailyBank {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Opening balance in paisa. */
+  opening_balance: number;
+  created_at: string; // ISO date-time
+}
+
 export interface Settings {
   business_name: string;
   address: string;
