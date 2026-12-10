@@ -54,13 +54,20 @@ export async function partyBalance(partyId: string): Promise<number> {
   return balance;
 }
 
-/** Sum of remaining balances of all parties (dashboard "Pending Payments"). */
+/** Sum of remaining balances of all parties (dashboard "Pending Payments").
+ *  One pass over one fetch of each table — the old version called
+ *  partyBalance() per party, and each call re-fetched parties,
+ *  invoices and payments in full (3 round trips × party count). */
 export async function totalPendingPayments(): Promise<number> {
-  const parties = await getParties();
+  const [parties, invoices, payments] = await Promise.all([
+    getParties(),
+    getInvoices(),
+    getPayments(),
+  ]);
   let total = 0;
-  for (const p of parties) {
-    total += await partyBalance(p.id);
-  }
+  for (const p of parties) total += p.opening_balance;
+  for (const inv of invoices) total += inv.bill_total;
+  for (const pay of payments) total -= pay.amount;
   return total;
 }
 
@@ -344,14 +351,31 @@ export interface OutstandingRow {
   balance: number;
 }
 
-/** Outstanding balance for every party, one row each. */
+/** Outstanding balance for every party, one row each.
+ *  One pass over one fetch of each table (the old version made
+ *  5 full-table fetches per party). */
 export async function partyOutstandingRows(): Promise<OutstandingRow[]> {
-  const parties = await getParties();
-  const rows: OutstandingRow[] = [];
-  for (const p of parties) {
-    const { totalBills, paymentsReceived } = await partyTotals(p.id);
-    const balance = await partyBalance(p.id);
-    rows.push({ party: p, totalBills, paymentsReceived, balance });
+  const [parties, invoices, payments] = await Promise.all([
+    getParties(),
+    getInvoices(),
+    getPayments(),
+  ]);
+  const bills = new Map<string, number>();
+  for (const inv of invoices) {
+    bills.set(inv.party_id, (bills.get(inv.party_id) ?? 0) + inv.bill_total);
   }
-  return rows;
+  const received = new Map<string, number>();
+  for (const pay of payments) {
+    received.set(pay.party_id, (received.get(pay.party_id) ?? 0) + pay.amount);
+  }
+  return parties.map((party) => {
+    const totalBills = bills.get(party.id) ?? 0;
+    const paymentsReceived = received.get(party.id) ?? 0;
+    return {
+      party,
+      totalBills,
+      paymentsReceived,
+      balance: party.opening_balance + totalBills - paymentsReceived,
+    };
+  });
 }

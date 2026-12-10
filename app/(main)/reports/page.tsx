@@ -50,7 +50,7 @@ export default function ReportsPage() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {REPORTS.map((r) => (
-          <Link
+          <Link prefetch={false}
             key={r.href}
             href={r.href}
             className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5 hover:border-[#023f30]"

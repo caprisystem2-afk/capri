@@ -472,7 +472,7 @@ export function VoidVendorPaymentButton({ paymentId }: { paymentId: string }) {
 export function BackToVendorsLink() {
   return (
     <p className="text-sm">
-      <Link href="/vendors" className="text-[#023f30] underline">
+      <Link prefetch={false} href="/vendors" className="text-[#023f30] underline">
         ← Back to Vendors
       </Link>
     </p>

@@ -10,6 +10,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
+import { getAuthUser } from "./auth";
 import type {
   DailyBank,
   DailyEntry,
@@ -40,13 +41,10 @@ async function rows<T>(table: string): Promise<T[]> {
  *  Returns null only when the user genuinely has no profile
  *  linked (organization not set up yet). A database failure
  *  throws instead of masquerading as "no organization". */
-export async function getOrganizationId(): Promise<string | null> {
+export const getOrganizationId: () => Promise<string | null> = cache(
+  async (): Promise<string | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError) throw new Error(userError.message);
+  const user = await getAuthUser();
   if (!user) return null;
   const { data, error } = await supabase
     .from("profiles")
@@ -56,11 +54,12 @@ export async function getOrganizationId(): Promise<string | null> {
   if (error) throw new Error(error.message);
   if (!data) return null;
   return (data as { organization_id: string | null }).organization_id;
-}
+  },
+);
 
-export async function getProducts(): Promise<Product[]> {
-  return rows<Product>("products");
-}
+export const getProducts: () => Promise<Product[]> = cache(
+  async () => rows<Product>("products"),
+);
 
 /**
  * Stock movements, memoized per request (React cache()): the Stock
@@ -73,9 +72,9 @@ export const getStockMovements: () => Promise<StockMovement[]> = cache(
   async () => rows<StockMovement>("stock_movements"),
 );
 
-export async function getParties(): Promise<Party[]> {
-  return rows<Party>("parties");
-}
+export const getParties: () => Promise<Party[]> = cache(
+  async () => rows<Party>("parties"),
+);
 
 /** Vendors as stored before the opening_balance column existed
  *  come back without it (select * simply omits a missing column):
@@ -91,8 +90,12 @@ function normalizeVendor(row: Vendor): Vendor {
  *  and the vendor row stays. The Vendors list and old bills use
  *  getAllVendors(), so a deactivated vendor can still be found
  *  and reactivated. */
+const getVendorRows: () => Promise<Vendor[]> = cache(
+  async () => (await rows<Vendor>("vendors")).map(normalizeVendor),
+);
+
 export async function getVendors(): Promise<Vendor[]> {
-  const vendors = (await rows<Vendor>("vendors")).map(normalizeVendor);
+  const vendors = await getVendorRows();
   return vendors.filter((v) => v.is_active);
 }
 
@@ -102,20 +105,22 @@ export async function getVendors(): Promise<Vendor[]> {
  *  which must carry deactivated vendors too. Never use it for the
  *  New Bill picker: a deactivated vendor stays out of new bills. */
 export async function getAllVendors(): Promise<Vendor[]> {
-  return (await rows<Vendor>("vendors")).map(normalizeVendor);
+  return getVendorRows();
 }
 
-export async function getVendorPayments(): Promise<VendorPayment[]> {
-  return rows<VendorPayment>("vendor_payments");
-}
+export const getVendorPayments: () => Promise<VendorPayment[]> = cache(
+  async () => rows<VendorPayment>("vendor_payments"),
+);
 
-export async function getInvoices(): Promise<Invoice[]> {
-  return rows<Invoice>("invoices");
-}
+export const getInvoices: () => Promise<Invoice[]> = cache(
+  async () => rows<Invoice>("invoices"),
+);
 
-export async function getInvoiceItems(
+export const getInvoiceItems: (
   invoiceId?: string,
-): Promise<InvoiceItem[]> {
+) => Promise<InvoiceItem[]> = cache(async (
+  invoiceId?: string,
+): Promise<InvoiceItem[]> => {
   const supabase = await createClient();
   let query = supabase
     .from("invoice_items")
@@ -125,19 +130,19 @@ export async function getInvoiceItems(
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as InvoiceItem[];
-}
+});
 
-export async function getPayments(): Promise<Payment[]> {
-  return rows<Payment>("payments");
-}
+export const getPayments: () => Promise<Payment[]> = cache(
+  async () => rows<Payment>("payments"),
+);
 
-export async function getExpenseCategories(): Promise<ExpenseCategory[]> {
-  return rows<ExpenseCategory>("expense_categories");
-}
+export const getExpenseCategories: () => Promise<ExpenseCategory[]> = cache(
+  async () => rows<ExpenseCategory>("expense_categories"),
+);
 
-export async function getExpenses(): Promise<Expense[]> {
-  return rows<Expense>("expenses");
-}
+export const getExpenses: () => Promise<Expense[]> = cache(
+  async () => rows<Expense>("expenses"),
+);
 
 /** True when a table does not exist yet on the live database
  *  (PostgREST PGRST205 / Postgres 42P01): the Daily page tables
@@ -162,7 +167,7 @@ export function isMissingTable(error: {
  *  exist yet (capri-daily-page.sql not run): the Daily page then
  *  shows the run-the-SQL message and stays read-only. A real
  *  database failure still throws. */
-export async function getDailyEntries(): Promise<DailyEntry[] | null> {
+export const getDailyEntries: () => Promise<DailyEntry[] | null> = cache(async (): Promise<DailyEntry[] | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("daily_entries")
@@ -173,11 +178,11 @@ export async function getDailyEntries(): Promise<DailyEntry[] | null> {
     throw new Error(error.message);
   }
   return (data ?? []) as unknown as DailyEntry[];
-}
+});
 
 /** Daily bank opening rows, or null when the table is missing
  *  (same fallback as getDailyEntries). */
-export async function getDailyBank(): Promise<DailyBank[] | null> {
+export const getDailyBank: () => Promise<DailyBank[] | null> = cache(async (): Promise<DailyBank[] | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("daily_bank")
@@ -188,12 +193,12 @@ export async function getDailyBank(): Promise<DailyBank[] | null> {
     throw new Error(error.message);
   }
   return (data ?? []) as unknown as DailyBank[];
-}
+});
 
 /** The organization's single settings row; defaults when the
  *  setup seed has not been run yet (same fallback as the old
  *  JSON store). */
-export async function getSettings(): Promise<Settings> {
+export const getSettings: () => Promise<Settings> = cache(async (): Promise<Settings> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("settings")
@@ -218,4 +223,4 @@ export async function getSettings(): Promise<Settings> {
       ? { last_invoice_no: s.last_invoice_no }
       : {}),
   };
-}
+});

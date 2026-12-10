@@ -34,13 +34,13 @@ function Card({
 export default async function DashboardPage() {
   const today = todayISO();
   const monthStart = monthStartISO(today);
-  const [products, summary, month, pending] = await Promise.all([
+  const [products, summary, month, pending, stockMap] = await Promise.all([
     getProducts(),
     todaySummary(today),
     rangeSummary(monthStart, today),
     totalPendingPayments(),
+    availableStockMap(),
   ]);
-  const stockMap = await availableStockMap();
 
   // Total Stock = sum of available quantity of ALL products (Brief
   // section 3, Dashboard: "Sum of available quantity of all

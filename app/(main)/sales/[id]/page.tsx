@@ -61,7 +61,7 @@ export default async function InvoicePage({
   return (
     <div>
       <p className="text-sm print:hidden">
-        <Link href="/sales" className="text-[#023f30] underline">
+        <Link prefetch={false} href="/sales" className="text-[#023f30] underline">
           ← Back to Sales &amp; Billing
         </Link>
       </p>

@@ -7,7 +7,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
@@ -24,6 +24,7 @@ const NAV = [
 
 export function NavLinks() {
   const pathname = usePathname();
+  const router = useRouter();
   return (
     <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap">
       {NAV.map((item) => {
@@ -33,6 +34,14 @@ export function NavLinks() {
           <Link
             key={item.href}
             href={item.href}
+            // No automatic prefetch: with 10 nav links, viewport
+            // prefetch fired ~10 full server requests (each with
+            // its own auth check) on every page load. Prefetch on
+            // hover/focus instead — the page is warm by click time,
+            // and the loading skeleton covers the rest.
+            prefetch={false}
+            onMouseEnter={() => router.prefetch(item.href)}
+            onFocus={() => router.prefetch(item.href)}
             aria-current={active ? "page" : undefined}
             className={`shrink-0 rounded px-3 py-2 text-sm ${
               active

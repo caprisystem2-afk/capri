@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { getParties } from "@/lib/db";
 import { formatRs } from "@/lib/money";
-import { partyBalance, partyOutstandingRows, partyTotals } from "@/lib/calc";
+import { partyOutstandingRows } from "@/lib/calc";
 import { receivableRows } from "@/lib/list-exports";
 import { deletePartyAction, reactivatePartyAction } from "@/app/actions/parties";
 import { AddPartyModal, EditPartyModal } from "./forms";
@@ -67,16 +67,22 @@ export default async function PartiesPage({
   );
   const activeParties = parties.filter((p) => p.is_active);
 
-  // Totals per party, computed live from invoices + payments.
+  // Totals per party, computed live from invoices + payments —
+  // one pass for every party (partyOutstandingRows), reused for
+  // both the list and the receivable section below.
+  const outstanding = await partyOutstandingRows();
   const totals = new Map<string, { totalBills: number; paymentsReceived: number; balance: number }>();
-  for (const p of shown) {
-    const [t, balance] = await Promise.all([partyTotals(p.id), partyBalance(p.id)]);
-    totals.set(p.id, { ...t, balance });
+  for (const r of outstanding) {
+    totals.set(r.party.id, {
+      totalBills: r.totalBills,
+      paymentsReceived: r.paymentsReceived,
+      balance: r.balance,
+    });
   }
 
   // Payments Receivable: every client who still has to pay us,
   // largest amount first — the same list the Excel export carries.
-  const receivable = receivableRows(await partyOutstandingRows());
+  const receivable = receivableRows(outstanding);
   const totalReceivable = receivable.reduce((sum, r) => sum + r.balance, 0);
 
   return (
@@ -134,7 +140,7 @@ export default async function PartiesPage({
               return (
                 <div key={p.id} className={`${cardCls} ${!p.is_active ? "opacity-60" : ""}`}>
                   <p className={cardTitleCls}>
-                    <Link href={`/parties/${p.id}`} className="text-[#023f30] underline">
+                    <Link prefetch={false} href={`/parties/${p.id}`} className="text-[#023f30] underline">
                       {p.name}
                     </Link>
                     {p.city ? ` (${p.city})` : ""}
@@ -159,7 +165,7 @@ export default async function PartiesPage({
                     </span>
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link href={`/parties/${p.id}`} className={btnSecondarySm}>
+                    <Link prefetch={false} href={`/parties/${p.id}`} className={btnSecondarySm}>
                       View
                     </Link>
                     <EditPartyModal party={p} />
@@ -205,7 +211,7 @@ export default async function PartiesPage({
                   return (
                     <tr key={p.id} className={`${rowCls} ${!p.is_active ? "opacity-60" : ""}`}>
                       <td className="py-2 pr-3 font-semibold text-black">
-                        <Link href={`/parties/${p.id}`} className="text-[#023f30] underline">
+                        <Link prefetch={false} href={`/parties/${p.id}`} className="text-[#023f30] underline">
                           {p.name}
                         </Link>
                         {p.city ? ` (${p.city})` : ""}
@@ -219,7 +225,7 @@ export default async function PartiesPage({
                       </td>
                       <td className="py-2 pr-3">
                         <div className="flex gap-2">
-                          <Link
+                          <Link prefetch={false}
                             href={`/parties/${p.id}`}
                             className={btnSecondarySm}
                           >
@@ -272,7 +278,7 @@ export default async function PartiesPage({
             >
               Download Excel
             </a>
-            <Link href="/reports/outstanding" className={btnSecondary}>
+            <Link prefetch={false} href="/reports/outstanding" className={btnSecondary}>
               Full report
             </Link>
           </div>
@@ -291,7 +297,7 @@ export default async function PartiesPage({
             {receivable.map((r) => (
               <div key={r.party.id} className={cardCls}>
                 <p className={cardTitleCls}>
-                  <Link href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
+                  <Link prefetch={false} href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
                     {r.party.name}
                   </Link>
                   {r.party.city ? ` (${r.party.city})` : ""}
@@ -334,7 +340,7 @@ export default async function PartiesPage({
                 {receivable.map((r) => (
                   <tr key={r.party.id} className={rowCls}>
                     <td className="py-2 pr-3 font-semibold text-black">
-                      <Link href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
+                      <Link prefetch={false} href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
                         {r.party.name}
                       </Link>
                       {r.party.city ? ` (${r.party.city})` : ""}

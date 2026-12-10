@@ -89,7 +89,7 @@ export default async function PartyDetailPage({
   return (
     <div>
       <p className="text-sm">
-        <Link href="/parties" className="text-[#023f30] underline">
+        <Link prefetch={false} href="/parties" className="text-[#023f30] underline">
           ← Back to Parties
         </Link>
       </p>
@@ -177,7 +177,7 @@ export default async function PartyDetailPage({
                   <span className={cardLabelCls}>Linked Bill</span>
                   <span className={cardValueCls}>
                     {pay.invoice_id ? (
-                      <Link href={`/sales/${pay.invoice_id}`} className="text-[#023f30] underline">
+                      <Link prefetch={false} href={`/sales/${pay.invoice_id}`} className="text-[#023f30] underline">
                         Bill {invoiceNoById.get(pay.invoice_id) ?? ""}
                       </Link>
                     ) : (
@@ -224,7 +224,7 @@ export default async function PartyDetailPage({
                     <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(pay.amount)}</td>
                     <td className="py-2 pr-3">
                       {pay.invoice_id ? (
-                        <Link
+                        <Link prefetch={false}
                           href={`/sales/${pay.invoice_id}`}
                           className="text-[#023f30] underline"
                         >

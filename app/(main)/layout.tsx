@@ -10,11 +10,12 @@ import { ChatFab } from "@/components/chat-fab";
 export const dynamic = "force-dynamic";
 
 export default async function MainLayout({ children }: { children: React.ReactNode }) {
-  // Real session check (the proxy refreshes the Supabase session).
-  if (!(await isLoggedIn())) {
+  // Real session check (the proxy refreshes the Supabase session)
+  // and the settings read run together, not one after the other.
+  const [loggedIn, settings] = await Promise.all([isLoggedIn(), getSettings()]);
+  if (!loggedIn) {
     redirect("/login");
   }
-  const settings = await getSettings();
 
   return (
     // Header navigation (top bar) instead of a left sidebar: logo and

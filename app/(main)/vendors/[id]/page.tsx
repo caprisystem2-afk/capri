@@ -243,7 +243,7 @@ export default async function VendorDetailPage({
             {billRows.map((r) => (
               <div key={r.invoice.id} className={cardCls}>
                 <p className={cardTitleCls}>
-                  <Link href={`/sales/${r.invoice.id}`} className="text-[#023f30] underline">
+                  <Link prefetch={false} href={`/sales/${r.invoice.id}`} className="text-[#023f30] underline">
                     {r.invoice.invoice_no}
                   </Link>
                 </p>
@@ -310,7 +310,7 @@ export default async function VendorDetailPage({
                   <tr key={r.invoice.id} className={rowCls}>
                     <td className="py-2 pr-3">{r.invoice.date}</td>
                     <td className="py-2 pr-3 font-semibold">
-                      <Link
+                      <Link prefetch={false}
                         href={`/sales/${r.invoice.id}`}
                         className="text-[#023f30] underline"
                       >
@@ -456,7 +456,7 @@ export default async function VendorDetailPage({
                     <span className={cardLabelCls}>Bill</span>
                     <span className="text-right font-semibold break-words text-black">
                       {inv ? (
-                        <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
+                        <Link prefetch={false} href={`/sales/${inv.id}`} className="text-[#023f30] underline">
                           {inv.invoice_no} — {partyName(inv.party_id)}
                         </Link>
                       ) : p.invoice_id ? (
@@ -516,7 +516,7 @@ export default async function VendorDetailPage({
                       <td className="py-2 pr-3">{p.payment_date}</td>
                       <td className="py-2 pr-3">
                         {inv ? (
-                          <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
+                          <Link prefetch={false} href={`/sales/${inv.id}`} className="text-[#023f30] underline">
                             {inv.invoice_no} — {partyName(inv.party_id)}
                           </Link>
                         ) : p.invoice_id ? (

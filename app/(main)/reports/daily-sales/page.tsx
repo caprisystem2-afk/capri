@@ -88,7 +88,7 @@ export default async function DailySalesReportPage({
               {shown.map((i) => (
                 <tr key={i.id} className={rowCls}>
                   <td className="py-2 pr-3">
-                    <Link href={`/sales/${i.id}`} className="text-[#023f30] underline">
+                    <Link prefetch={false} href={`/sales/${i.id}`} className="text-[#023f30] underline">
                       {i.invoice_no}
                     </Link>
                   </td>

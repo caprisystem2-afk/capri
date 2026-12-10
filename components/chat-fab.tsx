@@ -12,7 +12,7 @@ export function ChatFab() {
     return null;
   }
   return (
-    <Link
+    <Link prefetch={false}
       href="/chat"
       aria-label="Open chatbot"
       className="fixed right-4 bottom-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-[#023f30] text-white shadow-md hover:bg-[#023629] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30] print:hidden"

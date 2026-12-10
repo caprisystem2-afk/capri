@@ -105,7 +105,7 @@ export default async function OutstandingReportPage({
               {shown.map((r) => (
                 <tr key={r.party.id} className={rowCls}>
                   <td className="py-2 pr-3">
-                    <Link href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
+                    <Link prefetch={false} href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
                       {r.party.name}
                     </Link>
                   </td>

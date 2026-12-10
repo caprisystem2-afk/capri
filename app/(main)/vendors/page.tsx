@@ -92,7 +92,7 @@ export default async function VendorsPage() {
               return (
                 <div key={v.id} className={`${cardCls} ${!v.is_active ? "opacity-60" : ""}`}>
                   <p className={cardTitleCls}>
-                    <Link href={`/vendors/${v.id}`} className="text-[#023f30] underline">
+                    <Link prefetch={false} href={`/vendors/${v.id}`} className="text-[#023f30] underline">
                       {v.name}
                     </Link>
                     {!v.is_active && (
@@ -161,7 +161,7 @@ export default async function VendorsPage() {
                 return (
                   <tr key={v.id} className={`${rowCls} ${!v.is_active ? "opacity-60" : ""}`}>
                     <td className="py-2 pr-3 font-semibold">
-                      <Link href={`/vendors/${v.id}`} className="text-[#023f30] underline">
+                      <Link prefetch={false} href={`/vendors/${v.id}`} className="text-[#023f30] underline">
                         {v.name}
                       </Link>
                       {!v.is_active && (
@@ -219,7 +219,7 @@ export default async function VendorsPage() {
             {payable.map((p) => (
               <div key={p.vendor.id} className={cardCls}>
                 <p className={cardTitleCls}>
-                  <Link href={`/vendors/${p.vendor.id}`} className="text-[#023f30] underline">
+                  <Link prefetch={false} href={`/vendors/${p.vendor.id}`} className="text-[#023f30] underline">
                     {p.vendor.name}
                   </Link>
                   {!p.vendor.is_active && (
@@ -279,7 +279,7 @@ export default async function VendorsPage() {
                 {payable.map((p) => (
                   <tr key={p.vendor.id} className={rowCls}>
                     <td className="py-2 pr-3 font-semibold">
-                      <Link href={`/vendors/${p.vendor.id}`} className="text-[#023f30] underline">
+                      <Link prefetch={false} href={`/vendors/${p.vendor.id}`} className="text-[#023f30] underline">
                         {p.vendor.name}
                       </Link>
                       {!p.vendor.is_active && (

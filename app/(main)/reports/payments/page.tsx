@@ -109,7 +109,7 @@ export default async function PaymentsReportPage({
                   <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(p.amount)}</td>
                   <td className="py-2 pr-3">
                     {p.invoice_id && invoiceNo.get(p.invoice_id) ? (
-                      <Link
+                      <Link prefetch={false}
                         href={`/sales/${p.invoice_id}`}
                         className="text-[#023f30] underline"
                       >

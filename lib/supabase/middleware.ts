@@ -72,9 +72,26 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verify the session JWT locally with getClaims() when possible
+  // (asymmetric signing keys — no network round trip per request,
+  // which matters because this runs on every navigation AND every
+  // link prefetch). Fall back to getUser() when claims cannot be
+  // verified locally. An expired session is refreshed by the
+  // getSession() call inside getClaims, and the refreshed cookies
+  // are written through setAll above.
+  let user: { id: string } | null = null;
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    if (!error && data?.claims?.sub) user = { id: data.claims.sub };
+  } catch {
+    user = null;
+  }
+  if (!user) {
+    const {
+      data: { user: networkUser },
+    } = await supabase.auth.getUser();
+    user = networkUser;
+  }
 
   // Protect all routes except /login.
   if (!user && !isAuthRoute) {

@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { getInvoices, getParties, getProducts, getSettings, getVendors } from "@/lib/db";
-import { availableStockMap, nextInvoiceNo, partyBalance } from "@/lib/calc";
+import { availableStockMap, nextInvoiceNo, partyOutstandingRows } from "@/lib/calc";
 import { formatRs } from "@/lib/money";
 import { NewBillModal, type BillFormData } from "./form";
 import {
@@ -56,8 +56,8 @@ export default async function SalesPage({
   const activeParties = parties.filter((p) => p.is_active);
   const activeProducts = products.filter((p) => p.is_active);
   const balances: Record<string, number> = {};
-  for (const p of activeParties) {
-    balances[p.id] = await partyBalance(p.id);
+  for (const r of await partyOutstandingRows()) {
+    balances[r.party.id] = r.balance;
   }
   const stock: Record<string, number> = {};
   for (const p of activeProducts) {
@@ -109,7 +109,7 @@ export default async function SalesPage({
             {sorted.map((inv) => (
               <div key={inv.id} className={cardCls}>
                 <p className={cardTitleCls}>
-                  <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
+                  <Link prefetch={false} href={`/sales/${inv.id}`} className="text-[#023f30] underline">
                     {inv.invoice_no}
                   </Link>
                 </p>
@@ -154,7 +154,7 @@ export default async function SalesPage({
               {sorted.map((inv) => (
                 <tr key={inv.id} className={rowCls}>
                   <td className="py-2 pr-3 font-semibold">
-                    <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
+                    <Link prefetch={false} href={`/sales/${inv.id}`} className="text-[#023f30] underline">
                       {inv.invoice_no}
                     </Link>
                   </td>

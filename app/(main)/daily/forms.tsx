@@ -405,13 +405,13 @@ export function SetupStrip() {
         Daily page se hoga — entry likho, sab kuch khud update ho jayega.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link href="/vendors" className={btnPrimary}>
+        <Link prefetch={false} href="/vendors" className={btnPrimary}>
           + Add Vendor
         </Link>
-        <Link href="/parties" className={btnPrimary}>
+        <Link prefetch={false} href="/parties" className={btnPrimary}>
           + Add Party
         </Link>
-        <Link href="/stock" className={btnPrimary}>
+        <Link prefetch={false} href="/stock" className={btnPrimary}>
           + Add Item / Stock
         </Link>
       </div>
