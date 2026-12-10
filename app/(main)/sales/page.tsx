@@ -9,7 +9,21 @@ import { getInvoices, getParties, getProducts, getSettings, getVendors } from "@
 import { availableStockMap, nextInvoiceNo, partyBalance } from "@/lib/calc";
 import { formatRs } from "@/lib/money";
 import { NewBillModal, type BillFormData } from "./form";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardListCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tableWrapCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -82,14 +96,49 @@ export default async function SalesPage({
       )}
 
       {sorted.length === 0 ? (
-        <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
           <p className="text-sm text-gray-700">No bills yet.</p>
           <div className="mt-3">
             <NewBillModal data={billData} />
           </div>
         </div>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
+          {/* Phones: one card per bill. */}
+          <div className={`${cardListCls} mt-0`}>
+            {sorted.map((inv) => (
+              <div key={inv.id} className={cardCls}>
+                <p className={cardTitleCls}>
+                  <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
+                    {inv.invoice_no}
+                  </Link>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Date</span>
+                  <span className={cardValueCls}>{inv.date}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Party</span>
+                  <span className="text-right font-semibold break-words text-black">
+                    {partyName(inv.party_id)}
+                  </span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Bill Amount</span>
+                  <span className={cardValueCls}>{formatRs(inv.bill_total)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Paid</span>
+                  <span className={cardValueCls}>{formatRs(inv.paid_amount)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Remaining</span>
+                  <span className={cardValueCls}>{formatRs(inv.remaining_balance)}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className={`${tableWrapCls} mt-0`}>
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>
@@ -118,6 +167,7 @@ export default async function SalesPage({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

@@ -11,7 +11,19 @@ import { getAllVendors, getInvoiceItems, getInvoices, getParties, getProducts, g
 import { formatRs } from "@/lib/money";
 import { deleteInvoiceAction } from "@/app/actions/invoices";
 import { PrintButton, DeleteBillButton } from "./buttons";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +66,7 @@ export default async function InvoicePage({
         </Link>
       </p>
 
-      <div className="mx-auto mt-4 max-w-3xl rounded border border-[#cfe3d8] bg-white p-6">
+      <div className="mx-auto mt-4 max-w-3xl rounded border border-[#cfe3d8] bg-white p-4 sm:p-6 print:p-6">
         {/* Business header */}
         <div className="border-b-2 border-[#023f30] pb-4 text-center">
           <h1 className="text-2xl font-bold text-black">{settings.business_name}</h1>
@@ -107,7 +119,46 @@ export default async function InvoicePage({
             per bill line: purchase value is the per-unit cost typed
             on the bill (stored as purchase_rate_at_sale), line cost
             is qty × purchase value, line profit is line total − cost. */}
-        <div className="mt-3 overflow-x-auto">
+        {/* Phones (screen only): one card per item line. The table
+            below is what prints — cards are print:hidden and the
+            table is print:block, so the A4 bill never changes. */}
+        <div className="mt-3 flex flex-col gap-3 sm:hidden print:hidden">
+          {lines.map((line, i) => (
+            <div key={line.id} className={cardCls}>
+              <p className={cardTitleCls}>
+                {i + 1}. {productName(line.product_id)}
+                {productUnit(line.product_id) ? ` (${productUnit(line.product_id)})` : ""}
+              </p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Qty</span>
+                <span className={cardValueCls}>{line.qty.toLocaleString("en-US")}</span>
+              </p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Purchase Value</span>
+                <span className={cardValueCls}>{formatRs(line.purchase_rate_at_sale)}</span>
+              </p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Rate</span>
+                <span className={cardValueCls}>{formatRs(line.rate)}</span>
+              </p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Line Cost</span>
+                <span className={cardValueCls}>{formatRs(line.qty * line.purchase_rate_at_sale)}</span>
+              </p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Line Profit</span>
+                <span className={cardValueCls}>
+                  {formatRs(line.line_total - line.qty * line.purchase_rate_at_sale)}
+                </span>
+              </p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Line Total</span>
+                <span className={cardValueCls}>{formatRs(line.line_total)}</span>
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 hidden overflow-x-auto sm:block print:block">
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>

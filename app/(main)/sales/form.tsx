@@ -200,7 +200,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       <input type="hidden" name="items_json" value={itemsJson} />
 
       {/* Header: invoice no., date, party */}
-      <section className="rounded border border-[#cfe3d8] bg-white p-5">
+      <section className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={labelCls}>
             Invoice No. (auto)
@@ -307,7 +307,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Items grid */}
-      <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+      <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
         <h2 className="text-lg font-bold text-black">Items</h2>
         <div className="mt-3 flex flex-col gap-3">
           {rows.map((row, i) => {
@@ -425,7 +425,7 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       </section>
 
       {/* Totals */}
-      <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+      <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
         <h2 className="text-lg font-bold text-black">Totals</h2>
         <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
           <div className="flex justify-between border-b border-gray-100 py-1">

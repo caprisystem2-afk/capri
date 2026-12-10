@@ -7,7 +7,21 @@ import { availableStockMap } from "@/lib/calc";
 import { deactivateProductAction, reactivateProductAction } from "@/app/actions/products";
 import { AddProductModal, AdjustStockModal, EditProductModal, ImportExcelModal, StockInModal } from "./forms";
 import { btnSecondary, btnSecondarySm } from "@/components/form-styles";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardListCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tableWrapCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 import type { MovementType } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +43,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -133,7 +147,41 @@ export default async function StockPage({
             )}
           </div>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {shown.map((p) => {
+              const qty = stockMap.get(p.id) ?? 0;
+              const low = p.low_stock_level !== null && qty <= p.low_stock_level;
+              return (
+                <div
+                  key={p.id}
+                  className={`${cardCls} ${low ? "bg-red-50" : ""} ${!p.is_active ? "opacity-60" : ""}`}
+                >
+                  <p className={cardTitleCls}>
+                    {p.name}
+                    {p.code ? ` (${p.code})` : ""}
+                    {low ? <span className="ml-2 text-sm text-red-700">Low stock</span> : ""}
+                    {!p.is_active ? <span className="ml-2 text-sm text-gray-500">Deactivated</span> : ""}
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Unit</span>
+                    <span className={cardValueCls}>{p.unit}</span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Available Qty</span>
+                    <span className={cardValueCls}>{qty.toLocaleString("en-US")}</span>
+                  </p>
+                </div>
+              );
+            })}
+            <p className="px-1 text-sm font-bold text-black">
+              Total:{" "}
+              {shown
+                .reduce((sum, p) => sum + (stockMap.get(p.id) ?? 0), 0)
+                .toLocaleString("en-US")}
+            </p>
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -176,6 +224,7 @@ export default async function StockPage({
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </Section>
 
@@ -185,7 +234,46 @@ export default async function StockPage({
             No stock movements yet. Opening stock and Stock In entries will show here.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {historyRows.map((m) => (
+              <div key={m.id} className={cardCls}>
+                <p className={cardTitleCls}>
+                  {productName(m.product_id)}{" "}
+                  <span className="text-sm font-normal text-gray-600">· {TYPE_LABELS[m.type]}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Date</span>
+                  <span className={cardValueCls}>{m.date}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Qty In</span>
+                  <span className={cardValueCls}>{m.qty_in || "—"}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Qty Out</span>
+                  <span className={cardValueCls}>{m.qty_out || "—"}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Balance</span>
+                  <span className={cardValueCls}>{m.balance.toLocaleString("en-US")}</span>
+                </p>
+                {m.ref_id ? (
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Reference</span>
+                    <span className="text-right font-semibold break-all text-black">{m.ref_id}</span>
+                  </p>
+                ) : null}
+                {m.remarks ? (
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Remarks</span>
+                    <span className="text-right font-semibold break-words text-black">{m.remarks}</span>
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -215,6 +303,7 @@ export default async function StockPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
 

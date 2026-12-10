@@ -28,7 +28,21 @@ import {
   type CategoryWithColor,
 } from "@/lib/expense-colors";
 import { btnSecondarySm } from "@/components/form-styles";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardListCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tableWrapCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +56,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -53,7 +67,7 @@ function Section({
 }
 
 const filterInputCls =
-  "rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30]";
+  "w-full min-w-0 rounded border border-gray-300 px-3 py-2 text-sm text-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#023f30] sm:w-auto";
 const filterBtnCls =
   "rounded border border-gray-300 bg-white px-3 py-2 text-sm text-black hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#023f30]";
 
@@ -141,7 +155,7 @@ export default async function ExpensesPage({
           <input type="hidden" name="from" value={from} />
           <input type="hidden" name="to" value={to} />
           {categoryFilter && <input type="hidden" name="category" value={categoryFilter} />}
-          <label className="flex flex-col gap-1 text-sm font-semibold text-black">
+          <label className="flex min-w-[9.75rem] flex-1 flex-col gap-1 text-sm font-semibold text-black sm:min-w-0 sm:flex-none">
             Day
             <input type="date" name="day" defaultValue={day} className={filterInputCls} />
           </label>
@@ -182,15 +196,15 @@ export default async function ExpensesPage({
       <Section title="Expense History">
         <form method="get" className="mt-3 flex flex-wrap items-end gap-2">
           <input type="hidden" name="day" value={day} />
-          <label className="flex flex-col gap-1 text-sm font-semibold text-black">
+          <label className="flex min-w-[9.75rem] flex-1 flex-col gap-1 text-sm font-semibold text-black sm:min-w-0 sm:flex-none">
             From
             <input type="date" name="from" defaultValue={from} className={filterInputCls} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold text-black">
+          <label className="flex min-w-[9.75rem] flex-1 flex-col gap-1 text-sm font-semibold text-black sm:min-w-0 sm:flex-none">
             To
             <input type="date" name="to" defaultValue={to} className={filterInputCls} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold text-black">
+          <label className="flex min-w-[9.75rem] flex-1 flex-col gap-1 text-sm font-semibold text-black sm:min-w-0 sm:flex-none">
             Category
             <select name="category" defaultValue={categoryFilter} className={filterInputCls}>
               <option value="">All categories</option>
@@ -227,7 +241,7 @@ export default async function ExpensesPage({
             )}
           </div>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3">
             {activeCategory && (
               <p className="mb-2 text-sm">
                 Showing only{" "}
@@ -248,6 +262,49 @@ export default async function ExpensesPage({
                 </a>
               </p>
             )}
+            {/* Phones: one card per expense. */}
+            <div className={cardListCls}>
+              {shown.map((e) => (
+                <div
+                  key={e.id}
+                  className={cardCls}
+                  style={categoryFilter ? categoryTintStyle(activeColor) : undefined}
+                >
+                  <p className={cardTitleCls}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-gray-300"
+                        style={categoryChipStyle(categoryColor.get(e.category_id))}
+                      />
+                      {categoryName.get(e.category_id) ?? "—"}
+                    </span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Date</span>
+                    <span className={cardValueCls}>{e.date}</span>
+                  </p>
+                  {e.description ? (
+                    <p className={cardRowCls}>
+                      <span className={cardLabelCls}>Description</span>
+                      <span className="text-right font-semibold break-words text-black">
+                        {e.description}
+                      </span>
+                    </p>
+                  ) : null}
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Amount</span>
+                    <span className={cardValueCls}>{formatRs(e.amount)}</span>
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <EditExpenseModal expense={e} categories={categories} />
+                    <DeleteExpenseButton expenseId={e.id} amountLabel={formatRs(e.amount)} />
+                  </div>
+                </div>
+              ))}
+              <p className="px-1 text-sm font-bold text-black">Total: {formatRs(historyTotal)}</p>
+            </div>
+            <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -306,6 +363,7 @@ export default async function ExpensesPage({
                 </tr>
               </tfoot>
             </table>
+            </div>
           </div>
         )}
       </Section>
