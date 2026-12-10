@@ -16,7 +16,14 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { formatRs, parseAmountInput, parseQtyInput, todayISO } from "@/lib/money";
 import { availableStockMap } from "@/lib/calc";
-import { getOrganizationId, getParties, getProducts, getVendors } from "@/lib/db";
+import {
+  getInvoiceItems,
+  getInvoices,
+  getOrganizationId,
+  getParties,
+  getProducts,
+  getVendors,
+} from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { findRecentDuplicate } from "@/lib/dedupe";
 import type { ActionState } from "./products";
@@ -48,12 +55,28 @@ interface RawItem {
   purchase_value?: unknown;
 }
 
-export async function createInvoiceAction(
-  _prev: CreateInvoiceState,
+interface ParsedBill {
+  partyId: string;
+  date: string;
+  paid: number;
+  vendorId: string | null;
+  vendorReference: string | null;
+  items: { productId: string; qty: number; rate: number; purchaseValue: number }[];
+}
+
+/**
+ * Parse + validate the bill form (shared by create and edit).
+ * `extraStock` adds quantity back into the stock check — used by
+ * edit, where the bill's own sold quantity is available again.
+ * Returns a fail state instead of the parsed bill when invalid.
+ */
+async function parseAndValidateBill(
   formData: FormData,
-): Promise<CreateInvoiceState> {
-  await requireAuth();
-  const intent = String(formData.get("intent") ?? "save");
+  extraStock?: Map<string, number>,
+  // Edit only: the bill's current party/vendor/products may stay
+  // even if deactivated since the bill was made.
+  allow?: { partyId?: string; vendorId?: string | null; productIds?: Set<string> },
+): Promise<ParsedBill | CreateInvoiceState> {
   const partyId = String(formData.get("party_id") ?? "");
   const date = validDate(String(formData.get("date") ?? "").trim());
   const paid = parseAmountInput(String(formData.get("paid_amount") ?? "0"));
@@ -79,11 +102,17 @@ export async function createInvoiceAction(
     availableStockMap(),
     getVendors(),
   ]);
-  const party = parties.find((p) => p.id === partyId && p.is_active);
+  const party = parties.find(
+    (p) => p.id === partyId && (p.is_active || p.id === allow?.partyId),
+  );
   if (!party) return fail("Selected party not found or deactivated.");
 
   // 1b. A linked vendor must exist and be active.
-  if (vendorId && !vendors.some((v) => v.id === vendorId)) {
+  if (
+    vendorId &&
+    vendorId !== allow?.vendorId &&
+    !vendors.some((v) => v.id === vendorId)
+  ) {
     return fail("Selected vendor not found or deactivated.");
   }
 
@@ -102,7 +131,9 @@ export async function createInvoiceAction(
       raw.purchase_value as string | number | null | undefined,
     );
     if (!productId) return fail(`Row ${i + 1}: select a product.`);
-    const product = products.find((p) => p.id === productId && p.is_active);
+    const product = products.find(
+      (p) => p.id === productId && (p.is_active || allow?.productIds?.has(p.id)),
+    );
     if (!product) return fail(`Row ${i + 1}: product not found or deactivated.`);
     if (qty === null || qty <= 0) return fail(`Row ${i + 1}: quantity must be more than 0.`);
     if (rate === null) return fail(`Row ${i + 1}: rate must be a valid amount (0 or more).`);
@@ -119,7 +150,7 @@ export async function createInvoiceAction(
     wanted.set(it.productId, (wanted.get(it.productId) ?? 0) + it.qty);
   }
   for (const [productId, qty] of wanted) {
-    const available = stockMap.get(productId) ?? 0;
+    const available = (stockMap.get(productId) ?? 0) + (extraStock?.get(productId) ?? 0);
     if (qty > available) {
       const product = products.find((p) => p.id === productId);
       return fail(
@@ -131,6 +162,19 @@ export async function createInvoiceAction(
   // 4. Paid amount must be a valid amount, 0 or more. More than the total
   //    is allowed as an advance: the balance goes negative (credit).
   if (paid === null) return fail("Paid amount must be a valid amount (0 or more).");
+
+  return { partyId, date, paid, vendorId, vendorReference, items };
+}
+
+export async function createInvoiceAction(
+  _prev: CreateInvoiceState,
+  formData: FormData,
+): Promise<CreateInvoiceState> {
+  await requireAuth();
+  const intent = String(formData.get("intent") ?? "save");
+  const parsed = await parseAndValidateBill(formData);
+  if (!("items" in parsed)) return parsed;
+  const { partyId, date, paid, vendorId, vendorReference, items } = parsed;
 
   // Double-submit guard: the same bill (party + date + total)
   // saved seconds ago is returned instead of saving a second
@@ -206,6 +250,100 @@ export async function createInvoiceAction(
     invoiceId,
     invoiceNo,
     intent,
+  );
+}
+
+/**
+ * Edit a bill: same form, same validation, rewritten atomically by
+ * the update_bill RPC (capri-edit-delete.sql). The invoice number
+ * never changes; stock, the linked payment and both parties'
+ * balances follow the edited bill. When the RPC is not on the
+ * live database yet, the user is told exactly which SQL to run.
+ */
+export async function updateInvoiceAction(
+  _prev: CreateInvoiceState,
+  formData: FormData,
+): Promise<CreateInvoiceState> {
+  await requireAuth();
+  const invoiceId = String(formData.get("invoice_id") ?? "");
+  if (!invoiceId) return fail("Missing bill.");
+
+  const invoices = await getInvoices();
+  const old = invoices.find((i) => i.id === invoiceId);
+  if (!old) return fail("Bill not found.");
+
+  // The bill's own sold quantity is available again for the edit.
+  const oldItems = await getInvoiceItems(invoiceId);
+  const extraStock = new Map<string, number>();
+  for (const it of oldItems) {
+    extraStock.set(it.product_id, (extraStock.get(it.product_id) ?? 0) + it.qty);
+  }
+
+  const parsed = await parseAndValidateBill(formData, extraStock, {
+    partyId: old.party_id,
+    vendorId: old.vendor_id,
+    productIds: new Set(oldItems.map((it) => it.product_id)),
+  });
+  if (!("items" in parsed)) return parsed;
+  const { partyId, date, paid, vendorId, vendorReference, items } = parsed;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("update_bill", {
+    p_invoice_id: invoiceId,
+    p_party_id: partyId,
+    p_date: date,
+    p_items: items.map((it) => ({
+      product_id: it.productId,
+      qty: it.qty,
+      rate: it.rate,
+      purchase_value: it.purchaseValue,
+    })),
+    p_paid: paid,
+    p_vendor_id: vendorId,
+    p_vendor_reference: vendorReference,
+  });
+  if (error || !data) {
+    const msg = error?.message ?? "";
+    if (
+      error?.code === "PGRST202" ||
+      msg.includes("Could not find the function") ||
+      msg.includes("update_bill")
+    ) {
+      return fail(
+        "Bill editing needs one SQL file first: run capri-edit-delete.sql in Supabase (SQL Editor), then edit again. Nothing was changed.",
+      );
+    }
+    return fail(msg || "Bill could not be updated. Please try again.");
+  }
+  const result = data as {
+    invoice_id: string;
+    invoice_no: string;
+    bill_total: number;
+    previous_balance: number;
+    remaining_balance: number;
+  };
+
+  revalidatePath("/sales");
+  revalidatePath(`/sales/${invoiceId}`);
+  revalidatePath(`/parties/${partyId}`);
+  if (old.party_id !== partyId) revalidatePath(`/parties/${old.party_id}`);
+  revalidatePath("/stock");
+  revalidatePath("/vendors");
+  if (vendorId) revalidatePath(`/vendors/${vendorId}`);
+  if (old.vendor_id && old.vendor_id !== vendorId) {
+    revalidatePath(`/vendors/${old.vendor_id}`);
+  }
+  revalidatePath("/");
+
+  const creditNote =
+    result.remaining_balance < 0
+      ? ` (Credit ${formatRs(-result.remaining_balance)})`
+      : "";
+  return done(
+    `Bill ${result.invoice_no} updated. Total ${formatRs(result.bill_total)}, Remaining ${formatRs(result.remaining_balance)}${creditNote}.`,
+    result.invoice_id,
+    result.invoice_no,
+    "save",
   );
 }
 

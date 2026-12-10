@@ -8,7 +8,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createInvoiceAction, type CreateInvoiceState } from "@/app/actions/invoices";
+import { createInvoiceAction, updateInvoiceAction, type CreateInvoiceState } from "@/app/actions/invoices";
 import { quickAddPartyAction } from "@/app/actions/parties";
 import { formatRs, todayISO } from "@/lib/money";
 import type { Party, Product } from "@/lib/types";
@@ -50,35 +50,70 @@ export interface BillFormData {
   vendors?: VendorOption[];
 }
 
-export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?: () => void }) {
+/** Existing bill being edited: the form opens pre-filled and
+ *  saves through updateInvoiceAction (invoice number kept). */
+export interface BillEditInitial {
+  invoiceId: string;
+  invoiceNo: string;
+  date: string;
+  partyId: string;
+  vendorId: string;
+  vendorRef: string;
+  /** Paid amount in rupees, as typed. */
+  paid: string;
+  items: { productId: string; qty: string; purchaseValue: string; rate: string }[];
+}
+
+export function NewBillForm({
+  data,
+  onCancel,
+  edit,
+}: {
+  data: BillFormData;
+  onCancel?: () => void;
+  edit?: BillEditInitial;
+}) {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(createInvoiceAction, initialState);
+  const [state, formAction, pending] = useActionState(
+    edit ? updateInvoiceAction : createInvoiceAction,
+    initialState,
+  );
   const guardSubmit = useSubmitGuard(pending);
   const [parties, setParties] = useState<Party[]>(data.parties);
   const [partyFilter, setPartyFilter] = useState("");
-  const [partyId, setPartyId] = useState("");
-  const [rows, setRows] = useState<Row[]>([{ key: 1, productId: "", qty: "", purchaseValue: "", rate: "" }]);
-  const [paid, setPaid] = useState("0");
-  const [vendorId, setVendorId] = useState("");
-  const [vendorRef, setVendorRef] = useState("");
+  const [partyId, setPartyId] = useState(edit?.partyId ?? "");
+  const [rows, setRows] = useState<Row[]>(
+    edit && edit.items.length > 0
+      ? edit.items.map((it, i) => ({ key: i + 1, ...it }))
+      : [{ key: 1, productId: "", qty: "", purchaseValue: "", rate: "" }],
+  );
+  const [paid, setPaid] = useState(edit?.paid ?? "0");
+  const [vendorId, setVendorId] = useState(edit?.vendorId ?? "");
+  const [vendorRef, setVendorRef] = useState(edit?.vendorRef ?? "");
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickName, setQuickName] = useState("");
   const [quickPhone, setQuickPhone] = useState("");
   const [quickOpening, setQuickOpening] = useState("0");
   const [quickMsg, setQuickMsg] = useState("");
   const [quickPending, setQuickPending] = useState(false);
-  const keyRef = useRef(2);
+  const keyRef = useRef(edit ? edit.items.length + 1 : 2);
 
   // After a successful save, go to the bill (Save & Print) or back to
   // the list with a confirmation (Save).
+  const editId = edit?.invoiceId;
   useEffect(() => {
     if (!state.ok || !state.invoiceId) return;
+    if (editId) {
+      router.push(`/sales/${state.invoiceId}`);
+      router.refresh();
+      return;
+    }
     if (state.intent === "print") {
       router.push(`/sales/${state.invoiceId}`);
     } else {
       router.push(`/sales?saved=${state.invoiceId}`);
     }
-  }, [state, router]);
+  }, [state, router, editId]);
 
   const filteredParties = useMemo(() => {
     const q = partyFilter.trim().toLowerCase();
@@ -200,17 +235,18 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
       <input type="hidden" name="vendor_id" value={vendorId} />
       <input type="hidden" name="vendor_reference" value={vendorRef} />
       <input type="hidden" name="items_json" value={itemsJson} />
+      {edit && <input type="hidden" name="invoice_id" value={edit.invoiceId} />}
 
       {/* Header: invoice no., date, party */}
       <section className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className={labelCls}>
             Invoice No. (auto)
-            <input value={data.nextInvoiceNo} readOnly className={`${inputCls} bg-gray-100`} />
+            <input value={edit ? edit.invoiceNo : data.nextInvoiceNo} readOnly className={`${inputCls} bg-gray-100`} />
           </label>
           <label className={labelCls}>
             Date *
-            <input name="date" type="date" required defaultValue={todayISO()} className={inputCls} />
+            <input name="date" type="date" required defaultValue={edit ? edit.date : todayISO()} className={inputCls} />
           </label>
           <div className="flex flex-col gap-1 text-sm font-semibold text-black">
             Party *
@@ -478,12 +514,20 @@ export function NewBillForm({ data, onCancel }: { data: BillFormData; onCancel?:
 
       {/* Actions */}
       <div className="mt-4 flex flex-wrap justify-end gap-3">
-        <SubmitButton name="intent" value="save" disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
-          Save
-        </SubmitButton>
-        <SubmitButton name="intent" value="print" disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
-          Save &amp; Print
-        </SubmitButton>
+        {edit ? (
+          <SubmitButton disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
+            Save Changes
+          </SubmitButton>
+        ) : (
+          <>
+            <SubmitButton name="intent" value="save" disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
+              Save
+            </SubmitButton>
+            <SubmitButton name="intent" value="print" disabled={hasStockError} className={btnPrimary} pendingLabel="Saving…">
+              Save &amp; Print
+            </SubmitButton>
+          </>
+        )}
         <button type="button" onClick={() => (onCancel ? onCancel() : router.push("/sales"))} className={btnSecondary}>
           Cancel
         </button>
@@ -524,6 +568,32 @@ export function NewBillModal({ data }: { data: BillFormData }) {
         ) : (
           <NewBillForm data={data} onCancel={() => setOpen(false)} />
         )}
+      </Modal>
+    </>
+  );
+}
+
+export function EditBillModal({
+  data,
+  edit,
+  buttonClassName,
+}: {
+  data: BillFormData;
+  edit: BillEditInitial;
+  buttonClassName?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={buttonClassName ?? btnPrimary}
+      >
+        Edit Bill
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`Edit Bill ${edit.invoiceNo}`} size="lg">
+        <NewBillForm data={data} edit={edit} onCancel={() => setOpen(false)} />
       </Modal>
     </>
   );

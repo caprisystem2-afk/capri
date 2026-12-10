@@ -5,10 +5,11 @@
 // modal lives.
 
 import Link from "next/link";
-import { getInvoices, getParties, getProducts, getSettings, getVendors } from "@/lib/db";
+import { getAllVendors, getInvoiceItems, getInvoices, getParties, getProducts, getSettings, getVendors } from "@/lib/db";
 import { availableStockMap, nextInvoiceNo, partyOutstandingRows } from "@/lib/calc";
 import { formatRs } from "@/lib/money";
-import { NewBillModal, type BillFormData } from "./form";
+import { EditBillModal, NewBillModal, type BillFormData } from "./form";
+import { buildEditBillData } from "./edit-bill-data";
 import {
   cardCls,
   cardLabelCls,
@@ -33,14 +34,17 @@ export default async function SalesPage({
   searchParams: Promise<{ saved?: string; msg?: string }>;
 }) {
   const { saved, msg } = await searchParams;
-  const [invoices, parties, products, settings, stockMap, vendors] = await Promise.all([
-    getInvoices(),
-    getParties(),
-    getProducts(),
-    getSettings(),
-    availableStockMap(),
-    getVendors(),
-  ]);
+  const [invoices, parties, products, settings, stockMap, vendors, allVendors, items] =
+    await Promise.all([
+      getInvoices(),
+      getParties(),
+      getProducts(),
+      getSettings(),
+      availableStockMap(),
+      getVendors(),
+      getAllVendors(),
+      getInvoiceItems(),
+    ]);
   const partyName = (id: string) => parties.find((p) => p.id === id)?.name ?? "Unknown party";
 
   const savedInvoice = saved ? invoices.find((i) => i.id === saved) : undefined;
@@ -76,6 +80,18 @@ export default async function SalesPage({
       phone: v.phone ?? null,
     })),
   };
+
+  const editFor = (inv: (typeof sorted)[number]) =>
+    buildEditBillData({
+      invoice: inv,
+      items,
+      parties,
+      products,
+      vendors: allVendors,
+      stockMap,
+      balances,
+      nextInvoiceNo: billData.nextInvoiceNo,
+    });
 
   return (
     <div>
@@ -135,6 +151,13 @@ export default async function SalesPage({
                   <span className={cardLabelCls}>Remaining</span>
                   <span className={cardValueCls}>{formatRs(inv.remaining_balance)}</span>
                 </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <EditBillModal
+                    data={editFor(inv).data}
+                    edit={editFor(inv).edit}
+                    buttonClassName="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-black hover:bg-gray-100"
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -148,6 +171,7 @@ export default async function SalesPage({
                 <th className={thNumCls}>Bill Amount</th>
                 <th className={thNumCls}>Paid</th>
                 <th className={thNumCls}>Remaining</th>
+                <th className={thCls}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -163,6 +187,13 @@ export default async function SalesPage({
                   <td className={tdNumCls}>{formatRs(inv.bill_total)}</td>
                   <td className={tdNumCls}>{formatRs(inv.paid_amount)}</td>
                   <td className={`${tdNumCls} font-semibold text-black`}>{formatRs(inv.remaining_balance)}</td>
+                  <td className="py-2 pr-3">
+                    <EditBillModal
+                      data={editFor(inv).data}
+                      edit={editFor(inv).edit}
+                      buttonClassName="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-black hover:bg-gray-100"
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>

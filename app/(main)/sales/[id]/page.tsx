@@ -8,6 +8,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAllVendors, getInvoiceItems, getInvoices, getParties, getProducts, getSettings } from "@/lib/db";
+import { availableStockMap, nextInvoiceNo, partyOutstandingRows } from "@/lib/calc";
+import { EditBillModal } from "../form";
+import { buildEditBillData } from "../edit-bill-data";
 import { formatRs } from "@/lib/money";
 import { deleteInvoiceAction } from "@/app/actions/invoices";
 import { PrintButton, DeleteBillButton } from "./buttons";
@@ -57,6 +60,24 @@ export default async function InvoicePage({
   const productUnit = (pid: string) => products.find((pr) => pr.id === pid)?.unit ?? "";
 
   const totalBalance = invoice.previous_balance + invoice.bill_total;
+
+  // Edit Bill modal data (same pickers as New Bill, pre-filled).
+  const [stockMap, outstanding] = await Promise.all([
+    availableStockMap(),
+    partyOutstandingRows(),
+  ]);
+  const balances: Record<string, number> = {};
+  for (const r of outstanding) balances[r.party.id] = r.balance;
+  const editBill = buildEditBillData({
+    invoice,
+    items,
+    parties,
+    products,
+    vendors,
+    stockMap,
+    balances,
+    nextInvoiceNo: nextInvoiceNo(settings.invoice_prefix, invoices, settings.last_invoice_no ?? 0),
+  });
 
   return (
     <div>
@@ -234,6 +255,7 @@ export default async function InvoicePage({
       {/* Actions — never printed */}
       <div className="mx-auto mt-4 flex max-w-3xl flex-wrap gap-3 print:hidden">
         <PrintButton />
+        <EditBillModal data={editBill.data} edit={editBill.edit} />
         <form action={deleteInvoiceAction}>
           <input type="hidden" name="id" value={invoice.id} />
           <DeleteBillButton invoiceNo={invoice.invoice_no} />
