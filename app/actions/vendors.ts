@@ -64,7 +64,7 @@ function isMissingOpeningBalanceColumn(error: {
 
 const OPENING_NOT_SAVED_NOTE =
   " Note: the opening balance was not saved yet — run " +
-  "capri-vendor-opening-balance.sql in Supabase, then edit this " +
+  "capri-daily-page.sql in Supabase, then edit this " +
   "vendor to set it.";
 
 /** True when the live database still requires every vendor
@@ -473,4 +473,88 @@ export async function voidVendorPaymentAction(
     `Vendor payment of ${formatRs(payment.amount)} voided. ` +
       `The remaining vendor balance is back up by that amount.`,
   );
+}
+
+/**
+ * Edit an ACTIVE vendor payment (amount, date, method, reference,
+ * note). Voided payments stay frozen — voiding is the delete.
+ * The new amount may not exceed what the bill (or the closing
+ * balance, for standalone payments) still allows once this
+ * payment's old amount is credited back.
+ */
+export async function updateVendorPaymentAction(
+  _prev: VendorActionState,
+  formData: FormData,
+): Promise<VendorActionState> {
+  await requireAuth();
+  const paymentId = String(formData.get("vendor_payment_id") ?? "");
+  const amount = parseAmountInput(String(formData.get("amount") ?? ""));
+  const paymentDateRaw = String(formData.get("payment_date") ?? "").trim();
+  const method = String(formData.get("method") ?? "").trim();
+  const reference = String(formData.get("reference") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+  if (!paymentId) return fail("Vendor payment is required.");
+
+  const payments = await getVendorPayments();
+  const payment = payments.find((p) => p.id === paymentId);
+  if (!payment) return fail("Vendor payment not found.");
+  if (payment.status === "voided") {
+    return fail("This vendor payment is voided and cannot be edited. Record a new payment instead.");
+  }
+  if (amount === null || amount <= 0) {
+    return fail("Vendor payment amount must be more than zero.");
+  }
+  const paymentDate =
+    paymentDateRaw === "" ? todayISO() : validDate(paymentDateRaw);
+  if (paymentDate === null) {
+    return fail("Payment date must be a valid date.");
+  }
+  if (method !== "" && !(PAYMENT_METHODS as readonly string[]).includes(method)) {
+    return fail("Please choose a valid payment method.");
+  }
+
+  const vendors = await getAllVendors();
+  const vendor = vendors.find((v) => v.id === payment.vendor_id);
+  if (!vendor) return fail("Vendor not found.");
+
+  const [invoices, items] = await Promise.all([getInvoices(), getInvoiceItems()]);
+  if (payment.invoice_id) {
+    const billItems = items.filter((it) => it.invoice_id === payment.invoice_id);
+    const cost = billVendorCost(billItems);
+    const billPayments = payments.filter((p) => p.invoice_id === payment.invoice_id);
+    const pending = vendorPendingForBill(cost, billPayments);
+    const allowed = pending + payment.amount;
+    if (amount > allowed) return fail(overpaymentMessage(amount, allowed));
+  } else {
+    const totals =
+      vendorTotals(invoices, items, payments).get(payment.vendor_id) ??
+      { cost: 0, paid: 0, records: 0 };
+    const closing = vendorClosingBalance(vendor.opening_balance, totals);
+    const allowed = closing + payment.amount;
+    if (amount > allowed) {
+      return fail(standaloneOverpaymentMessage(amount, allowed));
+    }
+  }
+
+  const orgId = await getOrganizationId();
+  if (!orgId) return fail(NO_ORG);
+
+  const supabase = await createClient();
+  const { data: updated, error } = await supabase
+    .from("vendor_payments")
+    .update({
+      amount,
+      payment_date: paymentDate,
+      method: method === "" ? null : method,
+      reference: reference === "" ? null : reference,
+      note: note === "" ? null : note,
+    })
+    .eq("id", paymentId)
+    .eq("organization_id", orgId)
+    .select()
+    .single();
+  if (error || !updated) return fail("Vendor payment not found.");
+
+  revalidateVendorPages(payment.vendor_id);
+  return done(`Vendor payment updated to ${formatRs(amount)} for ${vendor.name}.`);
 }

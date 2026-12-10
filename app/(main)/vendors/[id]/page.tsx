@@ -15,8 +15,15 @@ import {
   getInvoiceItems,
   getInvoices,
   getParties,
+  getProducts,
+  getSettings,
   getVendorPayments,
 } from "@/lib/db";
+import { availableStockMap, nextInvoiceNo, partyOutstandingRows } from "@/lib/calc";
+import { deleteInvoiceAction } from "@/app/actions/invoices";
+import { DeleteBillButton } from "../../sales/[id]/buttons";
+import { EditBillModal } from "../../sales/form";
+import { buildEditBillData } from "../../sales/edit-bill-data";
 import { formatRs } from "@/lib/money";
 import {
   buildVendorLedger,
@@ -31,6 +38,7 @@ import {
   VendorRecordPaymentForm,
   VoidVendorPaymentButton,
   BackToVendorsLink,
+  EditVendorPaymentModal,
   type PayableBill,
 } from "../forms";
 import {
@@ -75,13 +83,18 @@ export default async function VendorDetailPage({
   // Every vendor, not just active ones: a deactivated vendor's
   // detail page must still open (its bills and payment history
   // stay), with a Reactivate button instead of Delete.
-  const [vendors, invoices, items, payments, parties] = await Promise.all([
-    getAllVendors(),
-    getInvoices(),
-    getInvoiceItems(),
-    getVendorPayments(),
-    getParties(),
-  ]);
+  const [vendors, invoices, items, payments, parties, products, settings, stockMap, outstanding] =
+    await Promise.all([
+      getAllVendors(),
+      getInvoices(),
+      getInvoiceItems(),
+      getVendorPayments(),
+      getParties(),
+      getProducts(),
+      getSettings(),
+      availableStockMap(),
+      partyOutstandingRows(),
+    ]);
   const vendor = vendors.find((v) => v.id === id);
   if (!vendor) notFound();
 
@@ -122,6 +135,20 @@ export default async function VendorDetailPage({
       profit: inv.bill_total - cost,
     };
   });
+  const balances: Record<string, number> = {};
+  for (const r of outstanding) balances[r.party.id] = r.balance;
+  const editFor = (inv: (typeof billRows)[number]["invoice"]) =>
+    buildEditBillData({
+      invoice: inv,
+      items,
+      parties,
+      products,
+      vendors,
+      stockMap,
+      balances,
+      nextInvoiceNo: nextInvoiceNo(settings.invoice_prefix, invoices, settings.last_invoice_no ?? 0),
+    });
+
   const totalCost = billRows.reduce((s, r) => s + r.cost, 0);
   const totalPaid = billRows.reduce((s, r) => s + r.paid, 0);
   const totalPending = billRows.reduce((s, r) => s + r.pending, 0);
@@ -283,6 +310,17 @@ export default async function VendorDetailPage({
                   <span className={cardLabelCls}>Profit</span>
                   <span className={cardValueCls}>{formatRs(r.profit)}</span>
                 </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <EditBillModal
+                    data={editFor(r.invoice).data}
+                    edit={editFor(r.invoice).edit}
+                    buttonClassName="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-black hover:bg-gray-100"
+                  />
+                  <form action={deleteInvoiceAction}>
+                    <input type="hidden" name="id" value={r.invoice.id} />
+                    <DeleteBillButton invoiceNo={r.invoice.invoice_no} />
+                  </form>
+                </div>
               </div>
             ))}
             <p className="px-1 text-sm font-bold text-black">
@@ -303,6 +341,7 @@ export default async function VendorDetailPage({
                   <th className={thNumCls}>Paid</th>
                   <th className={thNumCls}>Pending</th>
                   <th className={thNumCls}>Profit</th>
+                  <th className={thCls}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -326,6 +365,19 @@ export default async function VendorDetailPage({
                       {formatRs(r.pending)}
                     </td>
                     <td className={tdNumCls}>{formatRs(r.profit)}</td>
+                    <td className="py-2 pr-3">
+                      <div className="flex flex-wrap gap-2">
+                        <EditBillModal
+                          data={editFor(r.invoice).data}
+                          edit={editFor(r.invoice).edit}
+                          buttonClassName="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-black hover:bg-gray-100"
+                        />
+                        <form action={deleteInvoiceAction}>
+                          <input type="hidden" name="id" value={r.invoice.id} />
+                          <DeleteBillButton invoiceNo={r.invoice.invoice_no} />
+                        </form>
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 <tr className="font-bold text-black">
@@ -483,7 +535,8 @@ export default async function VendorDetailPage({
                     </span>
                   </p>
                   {!voided && (
-                    <div className="mt-3">
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <EditVendorPaymentModal payment={p} />
                       <VoidVendorPaymentButton paymentId={p.id} />
                     </div>
                   )}
@@ -534,7 +587,12 @@ export default async function VendorDetailPage({
                           : "Active"}
                       </td>
                       <td className="py-2 pr-3">
-                        {!voided && <VoidVendorPaymentButton paymentId={p.id} />}
+                        {!voided && (
+                          <div className="flex flex-wrap gap-2">
+                            <EditVendorPaymentModal payment={p} />
+                            <VoidVendorPaymentButton paymentId={p.id} />
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

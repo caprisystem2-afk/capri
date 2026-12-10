@@ -31,11 +31,12 @@ import {
   recordStandaloneVendorPaymentAction,
   recordVendorPaymentAction,
   updateVendorAction,
+  updateVendorPaymentAction,
   voidVendorPaymentAction,
   type VendorActionState,
 } from "@/app/actions/vendors";
 import { formatRs, todayISO } from "@/lib/money";
-import type { Vendor } from "@/lib/types";
+import type { Vendor, VendorPayment } from "@/lib/types";
 import { Modal } from "@/components/modal";
 import { ConfirmSubmitButton, SubmitButton, useSubmitGuard } from "@/components/submit-button";
 import {
@@ -465,5 +466,81 @@ export function BackToVendorsLink() {
         ← Back to Vendors
       </Link>
     </p>
+  );
+}
+
+/** Edit an active vendor payment. Voided payments stay frozen. */
+function EditVendorPaymentForm({
+  payment,
+  onSuccess,
+}: {
+  payment: VendorPayment;
+  onSuccess?: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(updateVendorPaymentAction, initialState);
+  const guardSubmit = useSubmitGuard(pending);
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
+  return (
+    <form action={formAction} onSubmit={guardSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <input type="hidden" name="vendor_payment_id" value={payment.id} />
+      <label className={labelCls}>
+        Amount (Rs.) *
+        <input
+          name="amount"
+          type="number"
+          min="1"
+          step="0.01"
+          required
+          defaultValue={payment.amount / 100}
+          className={inputCls}
+        />
+      </label>
+      <label className={labelCls}>
+        Payment Date *
+        <input name="payment_date" type="date" required defaultValue={payment.payment_date} className={inputCls} />
+      </label>
+      <label className={labelCls}>
+        Method
+        <select name="method" defaultValue={payment.method ?? "Cash"} className={inputCls}>
+          {PAYMENT_METHODS.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelCls}>
+        Reference
+        <input name="reference" defaultValue={payment.reference ?? ""} className={inputCls} placeholder="Optional" />
+      </label>
+      <label className={`${labelCls} sm:col-span-2`}>
+        Note
+        <input name="note" defaultValue={payment.note ?? ""} className={inputCls} placeholder="Optional" />
+      </label>
+      <div className="flex items-end justify-end sm:col-start-2">
+        <SubmitButton className={btnPrimary} pendingLabel="Saving…">
+          Save Changes
+        </SubmitButton>
+      </div>
+      <div className="sm:col-span-2">
+        <Message state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function EditVendorPaymentModal({ payment }: { payment: VendorPayment }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={btnSecondarySm}>
+        Edit
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Edit Vendor Payment">
+        <EditVendorPaymentForm payment={payment} onSuccess={() => setOpen(false)} />
+      </Modal>
+    </>
   );
 }
