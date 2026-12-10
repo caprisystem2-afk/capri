@@ -11,6 +11,8 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
 import type {
+  DailyBank,
+  DailyEntry,
   Expense,
   ExpenseCategory,
   Invoice,
@@ -135,6 +137,57 @@ export async function getExpenseCategories(): Promise<ExpenseCategory[]> {
 
 export async function getExpenses(): Promise<Expense[]> {
   return rows<Expense>("expenses");
+}
+
+/** True when a table does not exist yet on the live database
+ *  (PostgREST PGRST205 / Postgres 42P01): the Daily page tables
+ *  arrive with capri-daily-page.sql, and until it is run the
+ *  page must degrade to a clear run-the-SQL message instead of
+ *  crashing — the same fallback pattern as the vendor
+ *  opening-balance column. */
+export function isMissingTable(error: {
+  code?: string;
+  message?: string;
+}): boolean {
+  const message = error.message ?? "";
+  return (
+    error.code === "PGRST205" ||
+    error.code === "42P01" ||
+    message.includes("Could not find the table") ||
+    (message.includes("relation") && message.includes("does not exist"))
+  );
+}
+
+/** Daily entries, or null when the daily_entries table does not
+ *  exist yet (capri-daily-page.sql not run): the Daily page then
+ *  shows the run-the-SQL message and stays read-only. A real
+ *  database failure still throws. */
+export async function getDailyEntries(): Promise<DailyEntry[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("daily_entries")
+    .select("*")
+    .order("created_at", { ascending: true });
+  if (error) {
+    if (isMissingTable(error)) return null;
+    throw new Error(error.message);
+  }
+  return (data ?? []) as unknown as DailyEntry[];
+}
+
+/** Daily bank opening rows, or null when the table is missing
+ *  (same fallback as getDailyEntries). */
+export async function getDailyBank(): Promise<DailyBank[] | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("daily_bank")
+    .select("*")
+    .order("date", { ascending: true });
+  if (error) {
+    if (isMissingTable(error)) return null;
+    throw new Error(error.message);
+  }
+  return (data ?? []) as unknown as DailyBank[];
 }
 
 /** The organization's single settings row; defaults when the
