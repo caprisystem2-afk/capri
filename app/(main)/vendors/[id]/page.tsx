@@ -33,7 +33,21 @@ import {
   BackToVendorsLink,
   type PayableBill,
 } from "../forms";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardListCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tableWrapCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +59,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <h2 className="text-lg font-bold text-black">{title}</h2>
       {children}
     </section>
@@ -176,28 +190,28 @@ export default async function VendorDetailPage({
       </p>
 
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-gray-600">Opening Balance</h2>
           <p className="mt-2 text-3xl font-bold text-black">{formatRs(vendor.opening_balance)}</p>
           <p className="mt-1 text-sm text-gray-600">
             Already owed before the first bill here.
           </p>
         </div>
-        <div className="rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-gray-600">Total Purchases</h2>
           <p className="mt-2 text-3xl font-bold text-black">{formatRs(totalCost)}</p>
           <p className="mt-1 text-sm text-gray-600">
             Goods bought from this vendor on bills.
           </p>
         </div>
-        <div className="rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-gray-600">Total Paid</h2>
           <p className="mt-2 text-3xl font-bold text-black">{formatRs(totals.paid)}</p>
           <p className="mt-1 text-sm text-gray-600">
             Bill payments and payments against the balance.
           </p>
         </div>
-        <div className="rounded border border-[#cfe3d8] bg-white p-5">
+        <div className="rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
           <h2 className="text-sm font-semibold text-gray-600">Closing Balance (Payable)</h2>
           <p className="mt-2 text-3xl font-bold text-black">{formatRs(closingBalance)}</p>
           <p className="mt-1 text-sm text-gray-600">
@@ -224,7 +238,59 @@ export default async function VendorDetailPage({
         {billRows.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">No bills linked to this vendor yet.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {billRows.map((r) => (
+              <div key={r.invoice.id} className={cardCls}>
+                <p className={cardTitleCls}>
+                  <Link href={`/sales/${r.invoice.id}`} className="text-[#023f30] underline">
+                    {r.invoice.invoice_no}
+                  </Link>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Date</span>
+                  <span className={cardValueCls}>{r.invoice.date}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Party</span>
+                  <span className="text-right font-semibold break-words text-black">
+                    {partyName(r.invoice.party_id)}
+                  </span>
+                </p>
+                {r.invoice.vendor_reference ? (
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Vendor ref.</span>
+                    <span className={cardValueCls}>{r.invoice.vendor_reference}</span>
+                  </p>
+                ) : null}
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Sale total</span>
+                  <span className={cardValueCls}>{formatRs(r.invoice.bill_total)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Purchase</span>
+                  <span className={cardValueCls}>{formatRs(r.cost)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Paid</span>
+                  <span className={cardValueCls}>{formatRs(r.paid)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Pending</span>
+                  <span className={cardValueCls}>{formatRs(r.pending)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Profit</span>
+                  <span className={cardValueCls}>{formatRs(r.profit)}</span>
+                </p>
+              </div>
+            ))}
+            <p className="px-1 text-sm font-bold text-black">
+              Total ({billRows.length} bill{billRows.length === 1 ? "" : "s"}): Purchase{" "}
+              {formatRs(totalCost)} · Paid {formatRs(totalPaid)} · Pending {formatRs(totalPending)}
+            </p>
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -279,6 +345,7 @@ export default async function VendorDetailPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
 
@@ -288,7 +355,37 @@ export default async function VendorDetailPage({
           payment made, oldest first. The last balance is the closing balance
           (payable).
         </p>
-        <div className="mt-3 overflow-x-auto">
+        <div className={cardListCls}>
+          {ledger.map((row, i) => (
+            <div key={i} className={cardCls}>
+              <p className={cardTitleCls}>{row.description}</p>
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Date</span>
+                <span className={cardValueCls}>{row.date}</span>
+              </p>
+              {row.purchase > 0 ? (
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Purchase (Bill)</span>
+                  <span className={cardValueCls}>{formatRs(row.purchase)}</span>
+                </p>
+              ) : null}
+              {row.payment > 0 ? (
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Payment</span>
+                  <span className={cardValueCls}>{formatRs(row.payment)}</span>
+                </p>
+              ) : null}
+              <p className={cardRowCls}>
+                <span className={cardLabelCls}>Running Balance (Payable)</span>
+                <span className={cardValueCls}>{formatRs(row.balance)}</span>
+              </p>
+            </div>
+          ))}
+          <p className="px-1 text-sm font-bold text-black">
+            Closing Balance (Payable): {formatRs(closingBalance)}
+          </p>
+        </div>
+        <div className={tableWrapCls}>
           <table className={tableCls}>
             <thead>
               <tr className={headRowCls}>
@@ -343,7 +440,58 @@ export default async function VendorDetailPage({
         {myPayments.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">No vendor payments yet.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {myPayments.map((p) => {
+              const inv = p.invoice_id ? invoiceById.get(p.invoice_id) : undefined;
+              const voided = p.status === "voided";
+              return (
+                <div key={p.id} className={`${cardCls} ${voided ? "line-through opacity-60" : ""}`}>
+                  <p className={cardTitleCls}>{formatRs(p.amount)}</p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Date</span>
+                    <span className={cardValueCls}>{p.payment_date}</span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Bill</span>
+                    <span className="text-right font-semibold break-words text-black">
+                      {inv ? (
+                        <Link href={`/sales/${inv.id}`} className="text-[#023f30] underline">
+                          {inv.invoice_no} — {partyName(inv.party_id)}
+                        </Link>
+                      ) : p.invoice_id ? (
+                        "—"
+                      ) : (
+                        "No bill"
+                      )}
+                    </span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Method</span>
+                    <span className={cardValueCls}>{p.method ?? "—"}</span>
+                  </p>
+                  {p.reference ? (
+                    <p className={cardRowCls}>
+                      <span className={cardLabelCls}>Reference</span>
+                      <span className="text-right font-semibold break-all text-black">{p.reference}</span>
+                    </p>
+                  ) : null}
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Status</span>
+                    <span className={cardValueCls}>
+                      {voided ? `Voided${p.void_reason ? ` — ${p.void_reason}` : ""}` : "Active"}
+                    </span>
+                  </p>
+                  {!voided && (
+                    <div className="mt-3">
+                      <VoidVendorPaymentButton paymentId={p.id} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -394,6 +542,7 @@ export default async function VendorDetailPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
     </div>

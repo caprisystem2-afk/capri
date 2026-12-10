@@ -11,7 +11,21 @@ import { formatRs } from "@/lib/money";
 import { partyBalance, partyLedger, partyTotals } from "@/lib/calc";
 import { EditPartyModal } from "../forms";
 import { DeletePaymentButton, ReceivePaymentModal } from "../../payments/forms";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardListCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tableWrapCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +39,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -150,7 +164,49 @@ export default async function PartyDetailPage({
         {partyPayments.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">No payments received from this party yet.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {partyPayments.map((pay) => (
+              <div key={pay.id} className={cardCls}>
+                <p className={cardTitleCls}>{formatRs(pay.amount)}</p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Date</span>
+                  <span className={cardValueCls}>{pay.date}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Linked Bill</span>
+                  <span className={cardValueCls}>
+                    {pay.invoice_id ? (
+                      <Link href={`/sales/${pay.invoice_id}`} className="text-[#023f30] underline">
+                        Bill {invoiceNoById.get(pay.invoice_id) ?? ""}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </span>
+                </p>
+                {pay.remarks ? (
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Remarks</span>
+                    <span className="text-right font-semibold break-words text-black">{pay.remarks}</span>
+                  </p>
+                ) : null}
+                <div className="mt-3">
+                  {pay.invoice_id ? (
+                    <span
+                      className="text-xs text-gray-500"
+                      title="A payment on a bill can only be removed by deleting the whole bill."
+                    >
+                      Delete with bill
+                    </span>
+                  ) : (
+                    <DeletePaymentButton paymentId={pay.id} amountLabel={formatRs(pay.amount)} />
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -196,6 +252,7 @@ export default async function PartyDetailPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
         <p className="mt-3 text-xs text-gray-500">
           Payments made on a bill can only be removed by deleting the whole bill.
@@ -206,7 +263,37 @@ export default async function PartyDetailPage({
         {ledger.length === 0 ? (
           <p className="mt-3 text-sm text-gray-600">No ledger entries yet.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {ledger.map((row, i) => (
+              <div key={i} className={cardCls}>
+                <p className={cardTitleCls}>{row.description}</p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Date</span>
+                  <span className={cardValueCls}>{row.date}</span>
+                </p>
+                {row.debit > 0 ? (
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Debit (Bill)</span>
+                    <span className={cardValueCls}>{formatRs(row.debit)}</span>
+                  </p>
+                ) : null}
+                {row.credit > 0 ? (
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Credit (Payment)</span>
+                    <span className={cardValueCls}>{formatRs(row.credit)}</span>
+                  </p>
+                ) : null}
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Running Balance</span>
+                  <span className={cardValueCls}>
+                    {row.balance < 0 ? `Credit ${formatRs(-row.balance)}` : formatRs(row.balance)}
+                  </span>
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -232,6 +319,7 @@ export default async function PartyDetailPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
     </div>

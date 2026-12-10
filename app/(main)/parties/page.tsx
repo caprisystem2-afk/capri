@@ -11,7 +11,21 @@ import { deletePartyAction, reactivatePartyAction } from "@/app/actions/parties"
 import { AddPartyModal, EditPartyModal } from "./forms";
 import { ReceivePaymentModal } from "../payments/forms";
 import { btnDangerSm, btnSecondary, btnSecondarySm } from "@/components/form-styles";
-import { headRowCls, rowCls, tableCls, tdNumCls, thCls, thNumCls } from "@/components/table-styles";
+import {
+  cardCls,
+  cardLabelCls,
+  cardListCls,
+  cardRowCls,
+  cardTitleCls,
+  cardValueCls,
+  headRowCls,
+  rowCls,
+  tableCls,
+  tableWrapCls,
+  tdNumCls,
+  thCls,
+  thNumCls,
+} from "@/components/table-styles";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +39,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-5">
+    <section className="mt-4 rounded border border-[#cfe3d8] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-black">{title}</h2>
         {actions}
@@ -112,7 +126,68 @@ export default async function PartiesPage({
             )}
           </div>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          {/* Phones: one card per party, every figure readable. */}
+          <div className={cardListCls}>
+            {shown.map((p) => {
+              const t = totals.get(p.id)!;
+              return (
+                <div key={p.id} className={`${cardCls} ${!p.is_active ? "opacity-60" : ""}`}>
+                  <p className={cardTitleCls}>
+                    <Link href={`/parties/${p.id}`} className="text-[#023f30] underline">
+                      {p.name}
+                    </Link>
+                    {p.city ? ` (${p.city})` : ""}
+                    {!p.is_active ? <span className="ml-2 text-sm text-gray-500">Deactivated</span> : ""}
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Phone</span>
+                    <span className={cardValueCls}>{p.phone || "—"}</span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Total Bills</span>
+                    <span className={cardValueCls}>{formatRs(t.totalBills)}</span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Payments Received</span>
+                    <span className={cardValueCls}>{formatRs(t.paymentsReceived)}</span>
+                  </p>
+                  <p className={cardRowCls}>
+                    <span className={cardLabelCls}>Remaining Balance</span>
+                    <span className={cardValueCls}>
+                      {t.balance < 0 ? `Credit ${formatRs(-t.balance)}` : formatRs(t.balance)}
+                    </span>
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link href={`/parties/${p.id}`} className={btnSecondarySm}>
+                      View
+                    </Link>
+                    <EditPartyModal party={p} />
+                    {p.is_active ? (
+                      <form action={deletePartyAction}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <button
+                          type="submit"
+                          className={btnDangerSm}
+                          title="A party with bills or payments is deactivated instead of deleted."
+                        >
+                          Delete
+                        </button>
+                      </form>
+                    ) : (
+                      <form action={reactivatePartyAction}>
+                        <input type="hidden" name="id" value={p.id} />
+                        <button type="submit" className={btnSecondarySm}>
+                          Reactivate
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -178,6 +253,7 @@ export default async function PartiesPage({
               </tbody>
             </table>
           </div>
+          </>
         )}
         <p className="mt-3 text-xs text-gray-500">
           A party with bills or payments cannot be deleted — Delete deactivates it instead, so its
@@ -210,7 +286,40 @@ export default async function PartiesPage({
             No payments receivable — every client is fully paid.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <>
+          <div className={cardListCls}>
+            {receivable.map((r) => (
+              <div key={r.party.id} className={cardCls}>
+                <p className={cardTitleCls}>
+                  <Link href={`/parties/${r.party.id}`} className="text-[#023f30] underline">
+                    {r.party.name}
+                  </Link>
+                  {r.party.city ? ` (${r.party.city})` : ""}
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Phone</span>
+                  <span className={cardValueCls}>{r.party.phone || "—"}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Total Bills</span>
+                  <span className={cardValueCls}>{formatRs(r.totalBills)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Payments Received</span>
+                  <span className={cardValueCls}>{formatRs(r.paymentsReceived)}</span>
+                </p>
+                <p className={cardRowCls}>
+                  <span className={cardLabelCls}>Amount Receivable</span>
+                  <span className={cardValueCls}>{formatRs(r.balance)}</span>
+                </p>
+              </div>
+            ))}
+            <p className="px-1 text-sm font-bold text-black">
+              Total ({receivable.length} client{receivable.length === 1 ? "" : "s"}):{" "}
+              {formatRs(totalReceivable)}
+            </p>
+          </div>
+          <div className={tableWrapCls}>
             <table className={tableCls}>
               <thead>
                 <tr className={headRowCls}>
@@ -256,6 +365,7 @@ export default async function PartiesPage({
               </tfoot>
             </table>
           </div>
+          </>
         )}
       </Section>
     </div>
