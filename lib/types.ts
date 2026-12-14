@@ -235,6 +235,25 @@ export interface DailyBank {
   created_at: string; // ISO date-time
 }
 
+/** One free detail line on the Daily Stock page ("Aaj Factory
+ *  Mein Kya Aaya"): wrapper/dabba/carton/cheeni that arrived and
+ *  where it went. Deliberately NOT linked to stock or ledgers —
+ *  the client copies from here into the khata himself while he
+ *  learns the system. Needs capri-daily-stock.sql; until it is
+ *  run the section shows a run-the-SQL message. */
+export interface DailyStockDetail {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Cheez ka naam, e.g. "Wrapper", "Cheeni". */
+  item_name: string;
+  /** Free-text quantity as written, e.g. "50 carton", "10 kg". */
+  qty_text: string;
+  /** Kidhar gaya / note. */
+  note: string;
+  created_at: string; // ISO date-time
+}
+
 export interface Settings {
   business_name: string;
   address: string;

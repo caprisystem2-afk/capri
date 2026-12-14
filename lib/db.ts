@@ -14,6 +14,7 @@ import { getAuthUser } from "./auth";
 import type {
   DailyBank,
   DailyEntry,
+  DailyStockDetail,
   Expense,
   ExpenseCategory,
   Invoice,
@@ -194,6 +195,24 @@ export const getDailyBank: () => Promise<DailyBank[] | null> = cache(async (): P
   }
   return (data ?? []) as unknown as DailyBank[];
 });
+
+/** Daily Stock detail lines, or null when the table is missing
+ *  (capri-daily-stock.sql not run yet): the register itself works
+ *  without it, only the detail section waits. Same fallback as
+ *  getDailyEntries. */
+export const getDailyStockDetails: () => Promise<DailyStockDetail[] | null> =
+  cache(async (): Promise<DailyStockDetail[] | null> => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("daily_stock_details")
+      .select("*")
+      .order("created_at", { ascending: true });
+    if (error) {
+      if (isMissingTable(error)) return null;
+      throw new Error(error.message);
+    }
+    return (data ?? []) as unknown as DailyStockDetail[];
+  });
 
 /** The organization's single settings row; defaults when the
  *  setup seed has not been run yet (same fallback as the old
